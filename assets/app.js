@@ -1202,7 +1202,7 @@ function renderInvoiceForm() {
   });
 }
 function invoiceDocHtml(inv) {
-  var logo = state.profile.logo || 'assets/kua-farmers-app-logo.png';
+  var logo = state.profile.logo || 'assets/kua-farmers-app-logo-icon.png';
   var rows = inv.items.map(function (it) {
     return '<tr><td>' + esc(it.desc) + '</td><td>' + esc(it.qty) + '</td><td>' + money(it.price) + '</td><td>' + money(Number(it.qty) * Number(it.price)) + '</td></tr>';
   }).join('');
@@ -1252,7 +1252,7 @@ function renderProfile() {
   $('profileName').textContent = state.profile.name || '—';
   var town = profileTown();
   $('profileMeta').textContent = (state.profile.farm || '—') + ' · ' + town.name + ', ' + country().name;
-  $('profileLogo').src = state.profile.logo || 'assets/kua-farmers-app-logo.png';
+  $('profileLogo').src = state.profile.logo || 'assets/kua-farmers-app-logo-icon.png';
   $('profileTypes').textContent = typesDisplay();
   $('settingsCountrySub').textContent = country().name + ' · ' + country().currency + ' (' + country().symbol.trim() + ')';
   $('settingsTypesSub').textContent = typesDisplay();
@@ -2155,7 +2155,7 @@ function wireButtons() {
     $('peFarm').value = state.profile.farm;
     fillCountrySelect($('peCountry'), state.profile.country);
     syncLocation('pe', true);
-    $('peLogoPreview').src = state.profile.logo || 'assets/kua-farmers-app-logo.png';
+    $('peLogoPreview').src = state.profile.logo || 'assets/kua-farmers-app-logo-icon.png';
     window._peLogoData = '';
     openSheet('sheet-profile-edit');
   });
