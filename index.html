@@ -101,7 +101,7 @@
 
         <p class="field-label">Your farm logo — it becomes your profile picture and prints on your invoices</p>
         <div class="logo-upload">
-          <img id="obLogoPreview" class="logo-preview" src="assets/kua-farmers-app-logo-icon.png" alt="Farm logo preview">
+          <div id="obLogoPreview" class="logo-preview logo-preview--empty"><span>No logo yet</span></div>
           <div>
             <label class="btn btn-ghost" for="obLogoInput">Upload logo</label>
             <input id="obLogoInput" type="file" accept="image/*" hidden>
@@ -112,7 +112,7 @@
         <button class="btn btn-primary btn-block" type="submit">Start farming</button>
         <p class="fineprint">Your records stay on your phone. No account needed.</p>
         <p class="fineprint ob-free">Free for up to 15 animals. No card needed. Works without internet.</p>
-        <div class="ob-feats"><div>One-tap sale<span>Sell produce and the cash book &amp; stock update themselves</span></div><div>QR tag per animal<span>Vaccinations, heat and breeding in one scan</span></div><div>Invoices with your logo<span>Look like a real business, every sale</span></div><div>Prices &amp; weather daily<span>Maize, catfish and tilapia on your home screen</span></div></div>
+        <div class="ob-feats"><div>One-tap sale<span>Sell produce and the cash book &amp; stock update themselves</span></div><div>QR tag per animal<span>Vaccinations, heat and breeding in one scan</span></div><div>Invoices with your logo<span>Professional, on every sale.</span></div><div>Prices &amp; weather daily<span>Maize, catfish and tilapia on your home screen</span></div></div>
         <p class="fineprint ob-policies center">By starting, you agree to our <a href="privacy.html">Privacy Policy</a> and <a href="terms.html">Terms of Service</a>.</p>
       </form>
     </div>
@@ -165,8 +165,8 @@
         </div>
 
         <div class="quick-actions">
-          <button class="quick-action quick-action-gold" id="qaSale" type="button"><span class="quick-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1-1.5-2-3-2s-3 .8-3 2 1 1.5 3 2 3 1 3 2-1.5 2-3 2-3-.8-3-2"/></svg></span><span>One-tap sale</span></button>
-          <button class="quick-action" id="qaAdd" type="button"><span class="quick-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span>Add record</span></button>
+          <button class="quick-action quick-action-gold" id="qaSale" type="button"><span class="quick-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1-1.5-2-3-2s-3 .8-3 2 1 1.5 3 2 3 1 3 2-1.5 2-3 2-3-.8-3-2"/></svg></span><span>Sell</span></button>
+          <button class="quick-action" id="qaAdd" type="button"><span class="quick-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span>Add</span></button>
           <button class="quick-action" id="qaInvoice" type="button"><span class="quick-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg></span><span>Invoice</span></button>
           <button class="quick-action" id="qaReminder" type="button"><span class="quick-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Reminder</span></button>
         </div>
@@ -251,7 +251,7 @@
       <section id="screen-profile" class="screen" hidden>
         <h2 class="screen-title">Profile</h2>
         <div class="card profile-card">
-          <img id="profileLogo" class="profile-logo" src="assets/kua-farmers-app-logo-icon.png" alt="Farm logo" width="72" height="72">
+          <div id="profileLogo" class="profile-logo profile-logo--initials"><span>K</span></div>
           <div>
             <p class="profile-name" id="profileName">—</p>
             <p class="profile-meta" id="profileMeta">—</p>
@@ -290,10 +290,18 @@
           <p class="card-sub">Your records stay on this phone. Back them up any time.</p>
           <div class="btn-row">
             <button class="btn btn-ghost" id="exportBtn" type="button">Back up data</button>
-            <button class="btn btn-ghost" id="importBtn" type="button">Restore backup</button>
+            <button class="btn btn-ghost" id="importBtn" type="button">Restore</button>
             <input id="importInput" type="file" accept="application/json,.json" hidden>
           </div>
           <button class="btn btn-danger-ghost btn-block" id="resetBtn" type="button">Erase all my data</button>
+        </div>
+
+        <div class="card">
+          <p class="card-eyebrow">Contact us</p>
+          <div class="settings-list">
+            <a class="settings-row" href="mailto:help@kuafarmersapp.com"><span class="settings-text"><strong>Email us</strong><span class="settings-sub">help@kuafarmersapp.com</span></span></a>
+            <a class="settings-row" href="https://wa.me/233243150433" target="_blank" rel="noopener"><span class="settings-text"><strong>WhatsApp</strong><span class="settings-sub">+233 24 315 0433</span></span></a>
+          </div>
         </div>
 
         <div class="card">
@@ -487,7 +495,7 @@
 
 <div class="sheet" id="sheet-upgrade" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" hidden>
   <h3 id="upgradeTitle">Upgrade to Pro</h3>
-  <p class="sheet-text"><strong>$2.99 / month</strong> — unlimited animals, ponds and plots, for the whole farm.</p>
+  <p class="sheet-text"><strong>$2.99 / month</strong> — unlimited animals for the whole farm.</p>
   <p class="sheet-text">Your free plan includes 15 animals. Everything else stays the same — your records, stock and cash book are already yours.</p>
   <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
   <div id="paypal-button-container-P-2Y923127109934506NMIVIOQ"></div>
@@ -531,7 +539,7 @@
     <p class="field-hint">Pick the town nearest your farm — the weather shown is for that town. If yours isn't listed, pick the nearest one.</p>
     <p class="field-label">Farm logo</p>
     <div class="logo-upload">
-      <img id="peLogoPreview" class="logo-preview" src="assets/kua-farmers-app-logo-icon.png" alt="Farm logo preview">
+      <div id="peLogoPreview" class="logo-preview logo-preview--empty"><span>No logo yet</span></div>
       <div>
         <label class="btn btn-ghost" for="peLogoInput">Choose logo</label>
         <input id="peLogoInput" type="file" accept="image/*" hidden>
@@ -573,10 +581,10 @@
   <div class="scanner-frame-wrap">
     <video id="scannerVideo" playsinline muted></video>
     <div class="scanner-frame" aria-hidden="true"></div>
-    <p class="scanner-novideo" id="scannerNoVideo" hidden></p>
   </div>
+  <p class="scanner-novideo" id="scannerNoVideo" hidden></p>
   <p class="scanner-status" id="scannerStatus">Point your camera at a Kua QR tag.</p>
-  <p class="scanner-hint">Hold the code inside the frame — the record opens by itself.</p>
+  <p class="scanner-hint" id="scannerHint">Hold the code inside the frame — the record opens by itself.</p>
 </div>
 
 <script src="vendor/qrcode-generator.min.js"></script>
