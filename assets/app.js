@@ -471,8 +471,8 @@ var SYMBOL_LABELS_SHORT = {
   'Light rain showers': 'Light rain', 'Rain showers': 'Rain', 'Heavy rain showers': 'Heavy rain',
   'Light snow showers': 'Light snow', 'Snow showers': 'Snow', 'Heavy snow showers': 'Heavy snow',
   'Light sleet showers': 'Light sleet', 'Sleet showers': 'Sleet', 'Heavy sleet showers': 'Heavy sleet',
-  'Rain showers and thunder': 'Rain & thunder', 'Heavy rain and thunder': 'Heavy rain & thunder',
-  'Light rain and thunder': 'Light rain & thunder', 'Rain and thunder': 'Rain & thunder'
+  'Rain showers and thunder': 'Thunder', 'Heavy rain and thunder': 'Thunder',
+  'Light rain and thunder': 'Thunder', 'Rain and thunder': 'Thunder'
 };
 function shortCond(label) { return SYMBOL_LABELS_SHORT[label] || label; }
 
@@ -557,7 +557,7 @@ function renderWeatherLive(town, live, fetchedAt) {
   $('weatherForecast').innerHTML = live.days.map(function (d) {
     return '<div class="weather-day"><p class="weather-day-name">' + esc(d.label) + '</p>' +
       '<p class="weather-day-temp">' + Math.round(d.high) + '° / ' + Math.round(d.low) + '°</p>' +
-      '<p class="weather-day-rain">' + d.rain.toFixed(1) + ' mm rain</p>' +
+      '<p class="weather-day-rain">' + d.rain.toFixed(1) + ' mm</p>' +
       '<p class="weather-day-cond">' + esc(shortCond(d.cond)) + '</p></div>';
   }).join('');
   $('weatherForecast').hidden = false;
@@ -614,17 +614,31 @@ function blankState() {
     plan: 'free',
     subscriptionId: '',
     upgradeNotified: false,
-    invoiceSeq: 6
+    invoiceSeq: 0
   };
 }
 var state = blankState();
 
+/* Merge a saved state over fresh defaults, so a state saved by an
+   older app version (missing fields, or old field names) can never
+   crash a render — missing fields just fall back to their defaults. */
+function mergeState(parsed) {
+  var fresh = blankState();
+  Object.keys(fresh).forEach(function (k) {
+    if (parsed[k] !== undefined) fresh[k] = parsed[k];
+  });
+  if (parsed.profile) fresh.profile = Object.assign(blankState().profile, parsed.profile);
+  ['animals', 'ponds', 'plots', 'stock', 'sales', 'expenses', 'invoices', 'reminders', 'types'].forEach(function (k) {
+    if (!Array.isArray(fresh[k])) fresh[k] = [];
+  });
+  return fresh;
+}
 function load() {
   try {
     var raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       var parsed = JSON.parse(raw);
-      if (parsed && parsed.v === 1) { state = parsed; return; }
+      if (parsed && parsed.v === 1) { state = mergeState(parsed); return; }
     }
   } catch (e) { /* fresh start on corrupt data */ }
 }
@@ -655,7 +669,8 @@ function country() {
 function money(n) {
   var c = country();
   var v = Number(n) || 0;
-  return c.symbol + v.toLocaleString('en-US', { minimumFractionDigits: c.decimals, maximumFractionDigits: c.decimals });
+  var sign = v < 0 ? '-' : '';
+  return sign + c.symbol + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: c.decimals, maximumFractionDigits: c.decimals });
 }
 function todayStr() {
   var d = new Date();
@@ -685,7 +700,7 @@ function animalAge(a) {
   if (mos < 0) { yrs--; mos += 12; }
   if (yrs < 0) return '';
   if (yrs === 0) return mos + ' mo';
-  return yrs + ' yrs ' + mos + ' mo';
+  return (yrs === 1 ? '1 yr ' : yrs + ' yrs ') + mos + ' mo';
 }
 function toast(msg) {
   var t = $('toast');
@@ -757,7 +772,7 @@ function fileToDataUrl(file, maxSize, cb) {
 }
 
 /* ---- onboarding ---- */
-var obTypes = { crop: true, livestock: true, fish: true };
+var obTypes = {};
 var obLogoData = '';
 function obRefreshTypes() {
   var cards = document.querySelectorAll('#obTypes .type-card');
@@ -854,7 +869,7 @@ function initOnboarding() {
     fileToDataUrl(f, 512, function (url) {
       if (!url) { toast('That image could not be read. Try another one.'); return; }
       obLogoData = url;
-      $('obLogoPreview').src = url;
+      $('obLogoPreview').innerHTML = '<img src="' + esc(url) + '" alt="Farm logo preview" style="width:100%;height:100%;object-fit:cover;border-radius:14px">';
     });
   });
   $('onboardForm').addEventListener('submit', function (e) {
@@ -867,13 +882,14 @@ function initOnboarding() {
     if (!name) { err.textContent = 'Please enter your name.'; err.hidden = false; return; }
     if (!farm) { err.textContent = 'Please enter your farm name.'; err.hidden = false; return; }
     if (!ccode) { toast('Choose your country so Kua can set your currency.'); return; }
-    if (!types.length) { toast('Pick at least one kind of farming to start.'); return; }
+    if (!types.length) { err.textContent = 'Pick at least one kind of farming to start.'; err.hidden = false; return; }
     err.hidden = true;
     state.profile = { name: name, farm: farm, country: ccode, region: ccode === 'GHA' ? $('obRegion').value : '', town: $('obTown').value, logo: obLogoData };
     state.types = types;
     state.onboarded = true;
     save();
     enterApp();
+    maybeOpenUpgradeFromHash();
     var firstName = name.split(' ')[0];
     toast('Welcome, ' + firstName + '! Your farm is ready.');
   });
@@ -911,6 +927,14 @@ function enterApp() {
   $('app').hidden = false;
   refreshAvatar();
   showTab('home');
+}
+
+/* Deep link: opening the app with #upgrade (e.g. from the website's
+   Pro button) opens the upgrade sheet once the farmer is signed in. */
+function maybeOpenUpgradeFromHash() {
+  if (window.location.hash === '#upgrade' && state.onboarded && state.plan === 'free') {
+    openSheet('sheet-upgrade');
+  }
 }
 
 /* ---- home ---- */
@@ -1075,9 +1099,9 @@ function renderStock() {
       }
       html += '<div class="kv"><div><b>' + esc(s.name) + '</b>' +
         (isLow ? ' <span class="low-badge">Low stock</span>' : '') +
-        '<br><span style="color:var(--muted);font-size:.9rem">' + esc(s.unit) + (s.price ? ' · Sells at ' + money(s.price) : '') + '</span></div>' +
+        (s.price ? '<br><span style="color:var(--muted);font-size:.9rem">Sells at ' + money(s.price) + '</span>' : '') + '</div>' +
         '<span class="qty-stepper"><button type="button" data-stock-dec="' + s.id + '" aria-label="Use one">−</button>' +
-        '<span class="qty-val">' + Number(s.qty) + '</span>' +
+        '<span class="qty-val">' + Number(s.qty) + ' ' + esc(s.unit) + '</span>' +
         '<button type="button" data-stock-inc="' + s.id + '" aria-label="Add one">+</button></span></div>' + lowBar +
         '<div style="display:flex;gap:8px;margin:4px 0 8px"><button class="btn btn-ghost btn-small" type="button" data-stock-edit="' + s.id + '">Edit</button>' +
         (s.category === 'Produce' ? '<button class="btn btn-primary btn-small" type="button" data-stock-sell="' + s.id + '">Sell</button>' : '') +
@@ -1117,7 +1141,7 @@ function renderMoney() {
   entries.sort(function (a, b) { return (b.d || '').localeCompare(a.d || ''); });
   $('cashList').innerHTML = entries.length ? entries.slice(0, 30).map(function (e) {
     var cls = e.amount >= 0 ? 'green' : '';
-    return '<li><div style="display:flex;justify-content:space-between;gap:10px"><span>' + esc(e.label) + '<br><span style="color:var(--muted);font-size:.85rem">' + fmtDate(e.d) + '</span></span><strong class="' + cls + '">' + (e.amount >= 0 ? '+' : '−') + money(Math.abs(e.amount)) + '</strong></div></li>';
+    return '<li><div style="display:flex;justify-content:space-between;gap:10px"><span>' + esc(e.label) + '<br><span style="color:var(--muted);font-size:.85rem">' + fmtDate(e.d) + '</span></span><strong class="' + cls + '" style="white-space:nowrap;flex-shrink:0">' + (e.amount >= 0 ? '+' : '-') + money(Math.abs(e.amount)) + '</strong></div></li>';
   }).join('') : '<li class="empty-note">Nothing yet. Record a sale or an expense and it shows here.</li>';
   $('invoiceList').innerHTML = state.invoices.length ? state.invoices.slice().reverse().map(function (inv) {
     return '<li><button class="row-card" type="button" data-open-invoice="' + inv.id + '" style="border:0;padding:0">' +
@@ -1202,19 +1226,19 @@ function renderInvoiceForm() {
   });
 }
 function invoiceDocHtml(inv) {
-  var logo = state.profile.logo || 'assets/kua-farmers-app-logo-icon.png';
+  var logo = state.profile.logo || '';
   var rows = inv.items.map(function (it) {
     return '<tr><td>' + esc(it.desc) + '</td><td>' + esc(it.qty) + '</td><td>' + money(it.price) + '</td><td>' + money(Number(it.qty) * Number(it.price)) + '</td></tr>';
   }).join('');
   return '<div class="inv-doc">' +
-    '<div class="inv-head"><div><h2>' + (inv.paid ? 'Receipt' : 'Invoice') + ' ' + esc(inv.number) + '</h2>' +
+    '<div class="inv-head"><div><h2>' + (inv.paid ? 'Receipt' : 'Invoice') + '</h2>' +
     '<p><strong>' + esc(state.profile.farm) + '</strong><br>' + esc(profileTown().name) + ', ' + esc(country().name) + ' · ' + esc(inv.number) + ' · ' + fmtDate(inv.date) + '</p></div>' +
-    '<img src="' + esc(logo) + '" alt="Farm logo"></div>' +
+    (logo ? '<img src="' + esc(logo) + '" alt="Farm logo">' : '') + '</div>' +
     '<p>Billed to: <strong>' + esc(inv.buyer) + '</strong></p>' +
     (inv.paid ? '<p><span class="paid-stamp">PAID</span></p>' : '') +
     '<table class="inv-table"><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr>' + rows +
     '<tr class="inv-total-row"><td colspan="3">Total</td><td>' + money(inv.total) + '</td></tr></table>' +
-    '<p>Thank you for your business. · Generated with Kua Farmers App.</p></div>';
+    '<p>Thank you for your business. Generated with Kua Farmers App.</p></div>';
 }
 function openInvoiceView(id) {
   var inv = state.invoices.find(function (x) { return x.id === id; });
@@ -1252,7 +1276,14 @@ function renderProfile() {
   $('profileName').textContent = state.profile.name || '—';
   var town = profileTown();
   $('profileMeta').textContent = (state.profile.farm || '—') + ' · ' + town.name + ', ' + country().name;
-  $('profileLogo').src = state.profile.logo || 'assets/kua-farmers-app-logo-icon.png';
+  var pl = $('profileLogo');
+  if (state.profile.logo) {
+    pl.classList.remove('profile-logo--initials');
+    pl.innerHTML = '<img src="' + esc(state.profile.logo) + '" alt="Farm logo" style="width:100%;height:100%;object-fit:cover">';
+  } else {
+    pl.classList.add('profile-logo--initials');
+    pl.innerHTML = '<span>' + esc(((state.profile.farm || state.profile.name || 'K').charAt(0)).toUpperCase()) + '</span>';
+  }
   $('profileTypes').textContent = typesDisplay();
   $('settingsCountrySub').textContent = country().name + ' · ' + country().currency + ' (' + country().symbol.trim() + ')';
   $('settingsTypesSub').textContent = typesDisplay();
@@ -1264,7 +1295,7 @@ function renderProfile() {
     $('upgradeBtn').style.display = '';
   } else {
     $('planName').textContent = 'Pro plan';
-    $('planDesc').textContent = 'Unlimited animals, ponds and plots.';
+    $('planDesc').textContent = 'Unlimited animals.';
     $('planProgress').style.display = 'none';
     $('upgradeBtn').style.display = 'none';
   }
@@ -1365,6 +1396,8 @@ function showScannerError(msg) {
   nv.textContent = msg;
   nv.hidden = false;
   $('scannerStatus').textContent = 'Scanner is off.';
+  var hint = $('scannerHint');
+  if (hint) hint.textContent = 'Open the animal from the list instead';
 }
 function handleScanned(text) {
   var now = Date.now();
@@ -1410,6 +1443,8 @@ function openScanner() {
   window.scrollTo(0, 0);
   $('scannerStatus').textContent = 'Point your camera at a Kua QR tag.';
   $('scannerNoVideo').hidden = true;
+  var hint = $('scannerHint');
+  if (hint) hint.textContent = 'Hold the code inside the frame — the record opens by itself.';
   var video = $('scannerVideo');
   video.style.display = '';
   if (typeof jsQR !== 'function') {
@@ -2155,7 +2190,9 @@ function wireButtons() {
     $('peFarm').value = state.profile.farm;
     fillCountrySelect($('peCountry'), state.profile.country);
     syncLocation('pe', true);
-    $('peLogoPreview').src = state.profile.logo || 'assets/kua-farmers-app-logo-icon.png';
+    $('peLogoPreview').innerHTML = state.profile.logo
+      ? '<img src="' + esc(state.profile.logo) + '" alt="Farm logo preview" style="width:100%;height:100%;object-fit:cover;border-radius:14px">'
+      : '<span>No logo yet</span>';
     window._peLogoData = '';
     openSheet('sheet-profile-edit');
   });
@@ -2172,7 +2209,7 @@ function wireButtons() {
     fileToDataUrl(f, 512, function (url) {
       if (!url) { toast('That image could not be read.'); return; }
       window._peLogoData = url;
-      $('peLogoPreview').src = url;
+      $('peLogoPreview').innerHTML = '<img src="' + esc(url) + '" alt="Farm logo preview" style="width:100%;height:100%;object-fit:cover;border-radius:14px">';
     });
   });
   var typesEdit = {};
@@ -2223,7 +2260,7 @@ function wireButtons() {
       try {
         var data = JSON.parse(reader.result);
         if (!data || data.v !== 1 || !data.profile) throw new Error('bad file');
-        state = data;
+        state = mergeState(data);
         save();
         closeSheets();
         if (state.onboarded) { enterApp(); } else { location.reload(); }
@@ -2280,6 +2317,7 @@ function init() {
   initInstall();
   if (state.onboarded) {
     enterApp();
+    maybeOpenUpgradeFromHash();
   } else {
     $('onboarding').hidden = false;
   }

@@ -159,7 +159,8 @@ textarea.input { resize: vertical; }
 .type-name { font-weight: 800; color: var(--green); font-size: 1.05rem; }
 .type-desc { color: var(--muted); font-size: .85rem; }
 .logo-upload { display: flex; gap: 14px; align-items: flex-start; margin: 6px 0 12px; }
-.logo-preview { width: 72px; height: 72px; border-radius: 16px; object-fit: cover; border: 1.5px solid var(--line); background: #fff; }
+.logo-preview { width: 72px; height: 72px; border-radius: 16px; object-fit: cover; border: 1.5px solid var(--line); background: #fff; flex-shrink: 0; overflow: hidden; }
+.logo-preview--empty { display: flex; align-items: center; justify-content: center; background: var(--green-pale); color: var(--muted); font-weight: 700; font-size: .78rem; text-align: center; padding: 6px; }
 
 /* ---- header ---- */
 .app-header {
@@ -169,7 +170,14 @@ textarea.input { resize: vertical; }
 }
 .hdr-titles { flex: 1; min-width: 0; }
 .hdr-greet { display: block; font-size: .8rem; color: #7d9184; }
-.hdr-name { display: block; font-weight: 800; color: var(--green); font-size: 1.02rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hdr-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 800; color: var(--green); font-size: 1.02rem; line-height: 1.25; }
+/* Narrow phones: the "Offline ready" pill drops to a second row so a
+   long farmer name has the full width and never truncates. */
+@media (max-width: 400px) {
+  .app-header { flex-wrap: wrap; }
+  .hdr-offline { order: 4; flex-basis: 100%; max-width: calc(100% - 56px); margin-left: 56px; }
+  .ob-feats { grid-template-columns: 1fr; grid-auto-rows: 1fr; }
+}
 .hdr-avatar {
   width: 46px; height: 46px; border-radius: 14px; border: 2px solid #c9971c;
   background: var(--green); color: #fff; font-weight: 800; font-size: 1.1rem;
@@ -218,8 +226,14 @@ textarea.input { resize: vertical; }
 .weather-day { min-width: 0; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); border-radius: 10px; padding: 10px 6px; text-align: center; }
 .weather-day-name { font-weight: 800; font-size: .85rem; color: #fff; margin: 0; overflow-wrap: break-word; }
 .weather-day-temp { font-weight: 800; color: var(--gold); margin: 3px 0 0; overflow-wrap: break-word; }
-.weather-day-rain, .weather-day-cond { font-size: .8rem; color: #cfe0d4; margin: 2px 0 0; overflow-wrap: break-word; }
+.weather-day-rain, .weather-day-cond { font-size: .8rem; color: #cfe0d4; margin: 2px 0 0; white-space: nowrap; }
 .weather-day-cond { line-height: 1.25; }
+/* At 360px and below the three forecast tiles stack vertically, so
+   even the longest label and rain amount fit on one line. */
+@media (max-width: 360px) {
+  .weather-forecast { grid-template-columns: 1fr; }
+  .weather-day { text-align: left; padding: 10px 12px; }
+}
 .weather-updated { font-size: .8rem; color: #a9c4b2; margin: 10px 0 0; }
 .weather-credit { font-size: .8rem; color: #a9c4b2; margin: 4px 0 0; }
 .weather-credit a { color: var(--gold); }
@@ -241,6 +255,7 @@ textarea.input { resize: vertical; }
 .money-cell-dark .money-value { color: #fff; }
 .quick-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .quick-action { min-height: 78px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 4px; cursor: pointer; font-family: inherit; font-size: .8rem; font-weight: 700; color: var(--green); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
+.quick-action > span:last-child { white-space: nowrap; }
 .quick-action-gold { background: #c9971c; border-color: #c9971c; color: #fff; }
 .quick-action-ico { width: 22px; height: 22px; }
 .quick-action-ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -291,7 +306,7 @@ textarea.input { resize: vertical; }
   width: 32px; height: 32px; border-radius: 9px; border: 1.5px solid var(--line);
   background: #fff; font-size: 1.1rem; font-weight: 800; color: var(--green); cursor: pointer; line-height: 1;
 }
-.qty-val { font-weight: 800; min-width: 52px; text-align: center; }
+.qty-val { font-weight: 800; min-width: 64px; text-align: center; white-space: nowrap; font-size: .95rem; }
 
 /* ---- segmented tabs ---- */
 .seg { display: flex; gap: 6px; background: var(--green-pale); border-radius: 12px; padding: 5px; margin-bottom: 14px; }
@@ -320,7 +335,8 @@ textarea.input { resize: vertical; }
 
 /* ---- profile ---- */
 .profile-card { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
-.profile-logo { width: 72px; height: 72px; border-radius: 20px; object-fit: cover; border: 2px solid #c9971c; background: #fff; flex-shrink: 0; }
+.profile-logo { width: 72px; height: 72px; border-radius: 20px; object-fit: cover; border: 2px solid #c9971c; background: #fff; flex-shrink: 0; overflow: hidden; }
+.profile-logo--initials { display: flex; align-items: center; justify-content: center; background: var(--green-pale); color: var(--green); font-weight: 800; font-size: 1.6rem; }
 .profile-card > div { flex: 1; min-width: 0; }
 .profile-name { font-weight: 800; color: var(--green); font-size: 1.15rem; margin: 0; }
 .profile-farm { margin: 0; font-weight: 700; }
@@ -397,7 +413,7 @@ a.settings-row { text-decoration: none; }
 .scanner-frame-wrap { position: relative; flex: 1; min-height: 0; border-radius: 18px; overflow: hidden; background: #000; }
 .scanner-frame-wrap video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .scanner-frame { position: absolute; left: 50%; top: 50%; width: 230px; height: 230px; max-width: 72vw; max-height: 72vw; transform: translate(-50%, -50%); border: 3px solid #e8b93b; border-radius: 18px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .5); }
-.scanner-novideo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #fff; font-weight: 700; margin: 0; }
+.scanner-novideo { text-align: center; padding: 14px 8px 0; color: #fff; font-weight: 700; margin: 0; }
 .scanner-status { text-align: center; font-weight: 800; margin: 16px 0 4px; }
 .scanner-hint { text-align: center; color: #bcd6c4; margin: 0; font-size: .9rem; }
 #scanQrBtn { margin-bottom: 14px; }
