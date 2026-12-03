@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kua Farmers App</title>
+<meta name="description" content="Everything about farming in one place — farm records, stock, cash book and invoices. Made for farmers.">
+<meta name="theme-color" content="#092b1d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div id="app-shell">
+
+  <!-- ============ ONBOARDING ============ -->
+  <section id="onboarding" class="screen" hidden>
+    <div class="onboard-wrap">
+      <img class="onboard-logo" src="assets/kua-farmers-app-logo.png" alt="Kua Farmers App logo" width="148" height="148">
+      <h1 class="onboard-title">Welcome to <span class="gold">Kua</span></h1>
+      <p class="onboard-sub">Made for farmers.</p>
+
+      <form id="onboardForm" novalidate>
+        <label class="field-label" for="obName">Your name</label>
+        <input class="input" id="obName" type="text" placeholder="e.g. Your full name" autocomplete="name" required>
+
+        <label class="field-label" for="obFarm">Farm name</label>
+        <input class="input" id="obFarm" type="text" placeholder="e.g. Green Valley Farms" autocomplete="organization" required>
+
+        <label class="field-label" for="obCountry">Country</label>
+        <select class="input" id="obCountry" required>
+          <option value="" selected>Select your country</option>
+        </select>
+        <p class="field-hint">Your country sets your currency.</p>
+
+        <p class="field-label">What kind of farming do you do?</p>
+        <div class="type-grid" id="obTypes">
+          <button type="button" class="type-card" data-type="crop">
+            <span class="type-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22V10M12 10C12 6 9 3 4 3c0 5 3 7 8 7zm0 0c0-4 3-7 8-7 0 5-3 7-8 7z"/></svg></span>
+            <span class="type-name">Crop</span>
+            <span class="type-desc">Fields and harvests</span>
+          </button>
+          <button type="button" class="type-card" data-type="livestock">
+            <span class="type-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 16c-1 0-2-1-2-2s1-2 2-2 2 1 2 2-1 2-2 2zm16 0c-1 0-2-1-2-2s1-2 2-2 2 1 2 2-1 2-2 2zM6 14l2-5h8l2 5M9 9V7m6 2V7M7 14v4m10-4v4M9 18h6"/></svg></span>
+            <span class="type-name">Livestock</span>
+            <span class="type-desc">Animals and records</span>
+          </button>
+          <button type="button" class="type-card" data-type="fish">
+            <span class="type-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12c3-4 7-6 10-6 4 0 7 3 8 6-1 3-4 6-8 6-3 0-7-2-10-6zm10-2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></span>
+            <span class="type-name">Fish</span>
+            <span class="type-desc">Ponds, catfish, tilapia</span>
+          </button>
+          <button type="button" class="type-card" data-type="mixed">
+            <span class="type-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-2 3m2-3l2 3M12 21l-2-3m2 3l2-3M3 12l3-2m-3 2l3 2M21 12l-3-2m3 2l-3 2"/></svg></span>
+            <span class="type-name">Mixed</span>
+            <span class="type-desc">More than one kind</span>
+          </button>
+        </div>
+        <p class="field-hint" id="obTypesHint">Pick one or more. Picking two or more is mixed farming.</p>
+
+        <p class="field-label">Your farm logo <span class="optional">(optional)</span></p>
+        <div class="logo-upload">
+          <img id="obLogoPreview" class="logo-preview" src="assets/kua-farmers-app-logo.png" alt="Farm logo preview">
+          <div>
+            <label class="btn btn-ghost" for="obLogoInput">Choose logo</label>
+            <input id="obLogoInput" type="file" accept="image/*" hidden>
+            <p class="field-hint">Your logo becomes your profile picture and prints on your invoices.</p>
+          </div>
+        </div>
+
+        <p class="form-error" id="obError" role="alert" hidden></p>
+        <button class="btn btn-primary btn-block" type="submit">Start farming</button>
+        <p class="fineprint">Your records stay on your phone. No account needed.</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ APP ============ -->
+  <div id="app" hidden>
+    <header class="app-header">
+      <img class="hdr-logo" src="assets/kua-farmers-app-logo.png" alt="Kua Farmers App" width="40" height="40">
+      <div class="hdr-titles">
+        <span class="hdr-farm" id="hdrFarmName">My farm</span>
+        <span class="hdr-sub">Kua Farmers App</span>
+      </div>
+      <button class="hdr-avatar" id="hdrAvatar" type="button" aria-label="Open profile"><span id="hdrAvatarInitial">K</span></button>
+    </header>
+
+    <main id="main">
+      <!-- HOME -->
+      <section id="screen-home" class="screen">
+        <h2 class="greeting" id="homeGreeting">Good morning</h2>
+
+        <div class="card weather-card">
+          <div class="weather-top">
+            <div>
+              <p class="card-eyebrow">Today in the field</p>
+              <p class="weather-place" id="weatherPlace">—</p>
+              <p class="weather-temp" id="weatherTemp">—</p>
+              <p class="weather-meta" id="weatherMeta">—</p>
+            </div>
+            <span class="weather-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 1 5 5c2 .5 3 2 3 4a4 4 0 0 1-4 4H8a4 4 0 0 1-3-6.5A5 5 0 0 1 12 3z"/><path d="M8 18l-1 2m6-2l-1 2m6-2l-1 2"/></svg></span>
+          </div>
+          <p class="sample-note">Sample weather — live forecasts come with the next update.</p>
+        </div>
+
+        <div class="card">
+          <p class="card-eyebrow">Today's market prices</p>
+          <div id="priceList" class="price-list"></div>
+          <p class="sample-note">Sample prices — for demonstration. Live prices come with the next update.</p>
+        </div>
+
+        <div class="money-row">
+          <div class="card money-cell"><p class="money-label">Earned</p><p class="money-value green" id="moneyEarned">—</p></div>
+          <div class="card money-cell"><p class="money-label">Spent</p><p class="money-value" id="moneySpent">—</p></div>
+          <div class="card money-cell"><p class="money-label">Profit</p><p class="money-value gold" id="moneyProfit">—</p></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><p class="card-eyebrow">Reminders</p><button class="btn btn-ghost btn-small" id="addReminderBtn" type="button">Add reminder</button></div>
+          <ul id="reminderList" class="list-plain"></ul>
+        </div>
+
+        <div class="card" id="startCard">
+          <p class="card-eyebrow">Get started</p>
+          <ul id="startList" class="list-plain"></ul>
+        </div>
+      </section>
+
+      <!-- RECORDS -->
+      <section id="screen-records" class="screen" hidden>
+        <h2 class="screen-title">Farm records</h2>
+        <div class="seg" role="tablist" aria-label="Record types">
+          <button class="seg-btn" data-rec="animals" role="tab" type="button">Animals</button>
+          <button class="seg-btn" data-rec="ponds" role="tab" type="button">Ponds</button>
+          <button class="seg-btn" data-rec="crops" role="tab" type="button">Crops</button>
+        </div>
+
+        <div id="rec-animals" class="rec-pane">
+          <p class="plan-note" id="animalPlanNote"></p>
+          <ul id="animalList" class="list-cards"></ul>
+          <button class="btn btn-primary btn-block" id="addAnimalBtn" type="button">Add animal</button>
+        </div>
+        <div id="rec-ponds" class="rec-pane" hidden>
+          <ul id="pondList" class="list-cards"></ul>
+          <button class="btn btn-primary btn-block" id="addPondBtn" type="button">Add pond</button>
+        </div>
+        <div id="rec-crops" class="rec-pane" hidden>
+          <ul id="plotList" class="list-cards"></ul>
+          <button class="btn btn-primary btn-block" id="addPlotBtn" type="button">Add crop plot</button>
+        </div>
+      </section>
+
+      <!-- STOCK -->
+      <section id="screen-stock" class="screen" hidden>
+        <h2 class="screen-title">Stock and inventory</h2>
+        <p class="screen-sub">Feed, seed, medicine, tools and produce — what's on hand, and what's running low.</p>
+        <div id="lowStockBanner" class="low-banner" hidden></div>
+        <ul id="stockList" class="list-cards"></ul>
+        <button class="btn btn-primary btn-block" id="addStockBtn" type="button">Add stock item</button>
+      </section>
+
+      <!-- MONEY -->
+      <section id="screen-money" class="screen" hidden>
+        <h2 class="screen-title">Money</h2>
+        <div class="money-row">
+          <div class="card money-cell"><p class="money-label">Earned</p><p class="money-value green" id="mEarned">—</p></div>
+          <div class="card money-cell"><p class="money-label">Spent</p><p class="money-value" id="mSpent">—</p></div>
+          <div class="card money-cell"><p class="money-label">Profit</p><p class="money-value gold" id="mProfit">—</p></div>
+        </div>
+
+        <div class="card">
+          <p class="card-eyebrow">Quick sale</p>
+          <p class="card-sub">Sell in one tap — the cash book and your stock update together.</p>
+          <form id="saleForm" novalidate>
+            <label class="field-label" for="saleItem">Item</label>
+            <select class="input" id="saleItem" required></select>
+            <div class="form-row">
+              <div><label class="field-label" for="saleQty">Quantity</label><input class="input" id="saleQty" type="number" min="1" step="1" value="1" required></div>
+              <div><label class="field-label" for="salePrice">Price each</label><input class="input" id="salePrice" type="number" min="0" step="0.01" placeholder="0.00" required></div>
+            </div>
+            <p class="form-error" id="saleError" role="alert" hidden></p>
+            <button class="btn btn-primary btn-block" type="submit">Sell now</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><p class="card-eyebrow">Cash book</p><button class="btn btn-ghost btn-small" id="addExpenseBtn" type="button">Add expense</button></div>
+          <ul id="cashList" class="list-plain"></ul>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><p class="card-eyebrow">Invoices and receipts</p><button class="btn btn-ghost btn-small" id="addInvoiceBtn" type="button">New invoice</button></div>
+          <ul id="invoiceList" class="list-plain"></ul>
+        </div>
+      </section>
+
+      <!-- PROFILE -->
+      <section id="screen-profile" class="screen" hidden>
+        <h2 class="screen-title">Profile</h2>
+        <div class="card profile-card">
+          <img id="profileLogo" class="profile-logo" src="assets/kua-farmers-app-logo.png" alt="Farm logo" width="72" height="72">
+          <div>
+            <p class="profile-name" id="profileName">—</p>
+            <p class="profile-farm" id="profileFarm">—</p>
+            <p class="profile-meta" id="profileMeta">—</p>
+          </div>
+          <button class="btn btn-ghost btn-small" id="editProfileBtn" type="button">Edit</button>
+        </div>
+
+        <div class="card">
+          <p class="card-eyebrow">My farming</p>
+          <p class="profile-types" id="profileTypes">—</p>
+          <button class="btn btn-ghost btn-small" id="editTypesBtn" type="button">Change farming types</button>
+        </div>
+
+        <div class="card plan-card">
+          <p class="card-eyebrow">Your plan</p>
+          <p class="plan-name" id="planName">Free plan</p>
+          <p class="plan-desc" id="planDesc">15 animals included.</p>
+          <button class="btn btn-gold btn-block" id="upgradeBtn" type="button">Upgrade — $2.99 / month</button>
+          <p class="fineprint">Unlimited animals, ponds and plots.</p>
+        </div>
+
+        <div class="card">
+          <p class="card-eyebrow">Install the app</p>
+          <p class="card-sub">Add Kua to your home screen so it opens like a real app, even offline.</p>
+          <button class="btn btn-primary btn-block" id="installBtn" type="button" hidden>Install app</button>
+          <button class="btn btn-ghost btn-block" id="installGuideBtn" type="button">How to install</button>
+        </div>
+
+        <div class="card">
+          <p class="card-eyebrow">Your data</p>
+          <p class="card-sub">Your records stay on this phone. Back them up any time.</p>
+          <div class="btn-row">
+            <button class="btn btn-ghost" id="exportBtn" type="button">Back up data</button>
+            <button class="btn btn-ghost" id="importBtn" type="button">Restore backup</button>
+            <input id="importInput" type="file" accept="application/json,.json" hidden>
+          </div>
+          <button class="btn btn-danger-ghost btn-block" id="resetBtn" type="button">Erase all my data</button>
+        </div>
+
+        <p class="fineprint center">Kua Farmers App — Made for farmers.<br>Version 1.0.0 · Works offline after first load.</p>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="Main">
+      <button class="tab active" data-tab="home" type="button"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg></span><span>Home</span></button>
+      <button class="tab" data-tab="records" type="button"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg></span><span>Records</span></button>
+      <button class="tab" data-tab="stock" type="button"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10M19 17l2 2-2 2"/></svg></span><span>Stock</span></button>
+      <button class="tab" data-tab="money" type="button"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1-1.5-2-3-2s-3 .8-3 2 1 1.5 3 2 3 1 3 2-1.5 2-3 2-3-.8-3-2"/></svg></span><span>Money</span></button>
+      <button class="tab" data-tab="profile" type="button"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span><span>Profile</span></button>
+    </nav>
+  </div>
+</div>
+
+<!-- ============ SHEETS ============ -->
+<div id="sheetBackdrop" class="sheet-backdrop" hidden></div>
+
+<div class="sheet" id="sheet-animal-form" role="dialog" aria-modal="true" aria-labelledby="animalFormTitle" hidden>
+  <h3 id="animalFormTitle">Add animal</h3>
+  <form id="animalForm" novalidate>
+    <input type="hidden" id="animalId">
+    <label class="field-label" for="animalName">Animal name</label>
+    <input class="input" id="animalName" type="text" placeholder="e.g. Akosua" required>
+    <div class="form-row">
+      <div><label class="field-label" for="animalSpecies">Type</label>
+        <select class="input" id="animalSpecies"><option>Goat</option><option>Sheep</option><option>Cattle</option><option>Pig</option><option>Poultry</option><option>Other</option></select></div>
+      <div><label class="field-label" for="animalSex">Sex</label>
+        <select class="input" id="animalSex"><option>Female</option><option>Male</option></select></div>
+    </div>
+    <label class="field-label" for="animalDob">Born or bought</label>
+    <input class="input" id="animalDob" type="date">
+    <label class="field-label" for="animalNotes">Notes</label>
+    <textarea class="input" id="animalNotes" rows="2" placeholder="Anything to remember"></textarea>
+    <p class="form-error" id="animalError" role="alert" hidden></p>
+    <div class="btn-row"><button class="btn btn-primary" type="submit">Save animal</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+  </form>
+</div>
+
+<div class="sheet" id="sheet-animal-detail" role="dialog" aria-modal="true" aria-labelledby="animalDetailName" hidden>
+  <div class="sheet-head"><h3 id="animalDetailName">Animal</h3><button class="btn btn-ghost btn-small" type="button" data-close>Close</button></div>
+  <div id="animalDetailBody"></div>
+</div>
+
+<div class="sheet" id="sheet-pond-form" role="dialog" aria-modal="true" aria-labelledby="pondFormTitle" hidden>
+  <h3 id="pondFormTitle">Add pond</h3>
+  <form id="pondForm" novalidate>
+    <input type="hidden" id="pondId">
+    <label class="field-label" for="pondName">Pond name</label>
+    <input class="input" id="pondName" type="text" placeholder="e.g. Pond 1" required>
+    <div class="form-row">
+      <div><label class="field-label" for="pondSpecies">Fish</label>
+        <select class="input" id="pondSpecies"><option value="catfish">Catfish</option><option value="tilapia">Tilapia</option></select></div>
+      <div><label class="field-label" for="pondCount">Fish stocked</label><input class="input" id="pondCount" type="number" min="0" step="1" placeholder="0"></div>
+    </div>
+    <label class="field-label" for="pondStocked">Stocking date</label>
+    <input class="input" id="pondStocked" type="date">
+    <label class="field-label" for="pondFeed">Feeding</label>
+    <input class="input" id="pondFeed" type="text" placeholder="e.g. Twice daily">
+    <label class="field-label" for="pondHarvest">Harvest by</label>
+    <input class="input" id="pondHarvest" type="date">
+    <label class="field-label" for="pondNotes">Notes</label>
+    <textarea class="input" id="pondNotes" rows="2" placeholder="Anything to remember"></textarea>
+    <p class="form-error" id="pondError" role="alert" hidden></p>
+    <div class="btn-row"><button class="btn btn-primary" type="submit">Save pond</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+  </form>
+</div>
+
+<div class="sheet" id="sheet-pond-detail" role="dialog" aria-modal="true" aria-labelledby="pondDetailName" hidden>
+  <div class="sheet-head"><h3 id="pondDetailName">Pond</h3><button class="btn btn-ghost btn-small" type="button" data-close>Close</button></div>
+  <div id="pondDetailBody"></div>
+</div>
+
+<div class="sheet" id="sheet-plot-form" role="dialog" aria-modal="true" aria-labelledby="plotFormTitle" hidden>
+  <h3 id="plotFormTitle">Add crop plot</h3>
+  <form id="plotForm" novalidate>
+    <input type="hidden" id="plotId">
+    <label class="field-label" for="plotName">Plot name</label>
+    <input class="input" id="plotName" type="text" placeholder="e.g. North field" required>
+    <div class="form-row">
+      <div><label class="field-label" for="plotCrop">Crop</label><input class="input" id="plotCrop" type="text" placeholder="e.g. Maize" required></div>
+      <div><label class="field-label" for="plotArea">Area</label><input class="input" id="plotArea" type="text" placeholder="e.g. 2 acres"></div>
+    </div>
+    <label class="field-label" for="plotPlanted">Planted</label>
+    <input class="input" id="plotPlanted" type="date">
+    <label class="field-label" for="plotHarvest">Harvest by</label>
+    <input class="input" id="plotHarvest" type="date">
+    <label class="field-label" for="plotNotes">Notes</label>
+    <textarea class="input" id="plotNotes" rows="2" placeholder="Anything to remember"></textarea>
+    <p class="form-error" id="plotError" role="alert" hidden></p>
+    <div class="btn-row"><button class="btn btn-primary" type="submit">Save plot</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+  </form>
+</div>
+
+<div class="sheet" id="sheet-plot-detail" role="dialog" aria-modal="true" aria-labelledby="plotDetailName" hidden>
+  <div class="sheet-head"><h3 id="plotDetailName">Crop plot</h3><button class="btn btn-ghost btn-small" type="button" data-close>Close</button></div>
+  <div id="plotDetailBody"></div>
+</div>
+
+<div class="sheet" id="sheet-stock-form" role="dialog" aria-modal="true" aria-labelledby="stockFormTitle" hidden>
+  <h3 id="stockFormTitle">Add stock item</h3>
+  <form id="stockForm" novalidate>
+    <input type="hidden" id="stockId">
+    <label class="field-label" for="stockName">Item</label>
+    <input class="input" id="stockName" type="text" placeholder="e.g. Catfish feed" required>
+    <div class="form-row">
+      <div><label class="field-label" for="stockCategory">Category</label>
+        <select class="input" id="stockCategory"><option>Feed</option><option>Seed</option><option>Medicine</option><option>Tools</option><option>Produce</option></select></div>
+      <div><label class="field-label" for="stockUnit">Unit</label><input class="input" id="stockUnit" type="text" placeholder="e.g. kg" required></div>
+    </div>
+    <div class="form-row">
+      <div><label class="field-label" for="stockQty">Quantity on hand</label><input class="input" id="stockQty" type="number" min="0" step="any" required></div>
+      <div><label class="field-label" for="stockLow">Warn me below</label><input class="input" id="stockLow" type="number" min="0" step="any" placeholder="0"></div>
+    </div>
+    <label class="field-label" for="stockPrice">Sale price each <span class="optional">(for quick sale)</span></label>
+    <input class="input" id="stockPrice" type="number" min="0" step="0.01" placeholder="0.00">
+    <p class="form-error" id="stockError" role="alert" hidden></p>
+    <div class="btn-row"><button class="btn btn-primary" type="submit">Save item</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+  </form>
+</div>
+
+<div class="sheet" id="sheet-expense-form" role="dialog" aria-modal="true" aria-labelledby="expenseFormTitle" hidden>
+  <h3 id="expenseFormTitle">Add expense</h3>
+  <form id="expenseForm" novalidate>
+    <label class="field-label" for="expenseItem">What did you buy or pay for?</label>
+    <input class="input" id="expenseItem" type="text" placeholder="e.g. Catfish feed, 25 kg" required>
+    <label class="field-label" for="expenseAmount">Amount</label>
+    <input class="input" id="expenseAmount" type="number" min="0" step="0.01" placeholder="0.00" required>
+    <p class="form-error" id="expenseError" role="alert" hidden></p>
+    <div class="btn-row"><button class="btn btn-primary" type="submit">Save expense</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+  </form>
+</div>
+
+<div class="sheet" id="sheet-invoice-form" role="dialog" aria-modal="true" aria-labelledby="invoiceFormTitle" hidden>
+  <h3 id="invoiceFormTitle">New invoice</h3>
+  <form id="invoiceForm" novalidate>
+    <label class="field-label" for="invoiceBuyer">Buyer</label>
+    <input class="input" id="invoiceBuyer" type="text" placeholder="e.g. The buyer's name" required>
+    <div id="invoiceLines"></div>
+    <button class="btn btn-ghost btn-small" id="invoiceAddLine" type="button">Add a line</button>
+    <p class="invoice-total">Total: <strong id="invoiceTotal">—</strong></p>
+    <p class="form-error" id="invoiceError" role="alert" hidden></p>
+    <div class="btn-row"><button class="btn btn-primary" type="submit">Save invoice</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+  </form>
+</div>
+
+<div class="sheet" id="sheet-invoice-view" role="dialog" aria-modal="true" aria-labelledby="invoiceViewTitle" hidden>
+  <div class="sheet-head"><h3 id="invoiceViewTitle">Invoice</h3><button class="btn btn-ghost btn-small" type="button" data-close>Close</button></div>
+  <div id="invoiceViewBody"></div>
+</div>
+
+<div class="sheet" id="sheet-upgrade" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" hidden>
+  <h3 id="upgradeTitle">Upgrade to Pro</h3>
+  <p class="sheet-text"><strong>$2.99 / month</strong> — unlimited animals, ponds and plots, for the whole farm.</p>
+  <p class="sheet-text">Your free plan includes 15 animals. Everything else stays the same — your records, stock and cash book are already yours.</p>
+  <p class="sheet-text"><strong>Payments open soon.</strong> We are setting up payment in your currency. Your free plan stays active until then — nothing is charged now.</p>
+  <div class="btn-row"><button class="btn btn-gold" type="button" id="upgradeSoonBtn">Notify me when payments open</button><button class="btn btn-ghost" type="button" data-close>Not now</button></div>
+</div>
+
+<div class="sheet" id="sheet-install-guide" role="dialog" aria-modal="true" aria-labelledby="installGuideTitle" hidden>
+  <h3 id="installGuideTitle">Install Guide</h3>
+  <p class="sheet-text" id="installGuideText">Tap the three menu dots at the top of this small browser, then tap Open in Chrome. When the app opens in Chrome, tap the green Install button to install it.</p>
+  <div class="btn-row"><button class="btn btn-primary" type="button" data-close>Got it</button></div>
+</div>
+
+<div class="sheet" id="sheet-reminder-form" role="dialog" aria-modal="true" aria-labelledby="reminderFormTitle" hidden>
+  <h3 id="reminderFormTitle">Add reminder</h3>
+  <form id="reminderForm" novalidate>
+    <label class="field-label" for="reminderText">Reminder</label>
+    <input class="input" id="reminderText" type="text" placeholder="e.g. Vaccinate the goats" required>
+    <label class="field-label" for="reminderDue">Due</label>
+    <input class="input" id="reminderDue" type="date" required>
+    <p class="form-error" id="reminderError" role="alert" hidden></p>
+    <div class="btn-row"><button class="btn btn-primary" type="submit">Save reminder</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+  </form>
+</div>
+
+<div class="sheet" id="sheet-profile-edit" role="dialog" aria-modal="true" aria-labelledby="profileEditTitle" hidden>
+  <h3 id="profileEditTitle">Edit profile</h3>
+  <form id="profileEditForm" novalidate>
+    <label class="field-label" for="peName">Your name</label>
+    <input class="input" id="peName" type="text" required>
+    <label class="field-label" for="peFarm">Farm name</label>
+    <input class="input" id="peFarm" type="text" required>
+    <label class="field-label" for="peCountry">Country</label>
+    <select class="input" id="peCountry" required></select>
+    <p class="field-label">Farm logo</p>
+    <div class="logo-upload">
+      <img id="peLogoPreview" class="logo-preview" src="assets/kua-farmers-app-logo.png" alt="Farm logo preview">
+      <div>
+        <label class="btn btn-ghost" for="peLogoInput">Choose logo</label>
+        <input id="peLogoInput" type="file" accept="image/*" hidden>
+      </div>
+    </div>
+    <p class="form-error" id="peError" role="alert" hidden></p>
+    <div class="btn-row"><button class="btn btn-primary" type="submit">Save changes</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+  </form>
+</div>
+
+<div class="sheet" id="sheet-types" role="dialog" aria-modal="true" aria-labelledby="typesTitle" hidden>
+  <h3 id="typesTitle">My farming types</h3>
+  <div class="type-grid" id="typesGrid">
+    <button type="button" class="type-card" data-type="crop"><span class="type-name">Crop</span><span class="type-desc">Fields and harvests</span></button>
+    <button type="button" class="type-card" data-type="livestock"><span class="type-name">Livestock</span><span class="type-desc">Animals and records</span></button>
+    <button type="button" class="type-card" data-type="fish"><span class="type-name">Fish</span><span class="type-desc">Ponds, catfish, tilapia</span></button>
+    <button type="button" class="type-card" data-type="mixed"><span class="type-name">Mixed</span><span class="type-desc">More than one kind</span></button>
+  </div>
+  <p class="field-hint">Pick one or more. Picking two or more is mixed farming.</p>
+  <div class="btn-row"><button class="btn btn-primary" type="button" id="typesSaveBtn">Save</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+</div>
+
+<div class="sheet" id="sheet-confirm" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
+  <h3 id="confirmTitle">Are you sure?</h3>
+  <p class="sheet-text" id="confirmText"></p>
+  <div class="btn-row"><button class="btn btn-danger" type="button" id="confirmYes">Yes, do it</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<div id="printArea" class="print-area" hidden></div>
+
+<script src="vendor/qrcode-generator.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
