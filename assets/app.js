@@ -1296,6 +1296,133 @@ function qrDataUrl(text) {
     return qr.createDataURL(6, 8);
   } catch (e) { return ''; }
 }
+
+/* ---- QR scanner: point the phone camera at a tag stuck on a pen or
+   cage and the animal's record opens — no digging through the list.
+   The decoder (jsQR) is vendored, so scanning works fully offline.
+   Codes carry https://kuafarmersapp.com/a/<animal-id>; a bare animal
+   id is accepted too. Nothing here needs the domain to be live. ---- */
+function parseKuaCode(text) {
+  if (!text) return null;
+  var t = String(text).trim();
+  var m = t.match(/kuafarmersapp\.com\/a\/([A-Za-z0-9_-]+)/i);
+  if (m) return { id: m[1], kua: true };
+  if (/^[A-Za-z0-9_-]{4,}$/.test(t)) return { id: t, kua: true };
+  return null;
+}
+var scannerStream = null;
+var scannerRaf = null;
+var scannerActive = false;
+var scannerCoolUntil = 0;
+var scanCanvas = null;
+function stopScannerTracks() {
+  scannerActive = false;
+  if (scannerRaf) { cancelAnimationFrame(scannerRaf); scannerRaf = null; }
+  if (scannerStream) { scannerStream.getTracks().forEach(function (tr) { tr.stop(); }); scannerStream = null; }
+}
+function closeScanner() {
+  stopScannerTracks();
+  $('scannerView').hidden = true;
+  document.body.style.overflow = '';
+}
+function showScannerError(msg) {
+  stopScannerTracks();
+  $('scannerVideo').style.display = 'none';
+  var nv = $('scannerNoVideo');
+  nv.textContent = msg;
+  nv.hidden = false;
+  $('scannerStatus').textContent = 'Scanner is off.';
+}
+function handleScanned(text) {
+  var now = Date.now();
+  if (now < scannerCoolUntil) return;
+  var parsed = parseKuaCode(text);
+  if (!parsed) {
+    $('scannerStatus').textContent = 'This code is not a Kua animal tag.';
+    scannerCoolUntil = now + 2000;
+    return;
+  }
+  var a = state.animals.find(function (x) { return x.id === parsed.id; });
+  if (!a) {
+    $('scannerStatus').textContent = 'No animal with this tag on this phone.';
+    scannerCoolUntil = now + 2000;
+    return;
+  }
+  closeScanner();
+  openAnimalDetail(a.id);
+  toast(a.name + ' — record opened.');
+}
+function scanTick() {
+  if (!scannerActive) return;
+  var video = $('scannerVideo');
+  if (video.readyState === video.HAVE_ENOUGH_DATA) {
+    if (!scanCanvas) scanCanvas = document.createElement('canvas');
+    var scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+    scanCanvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    scanCanvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    var ctx = scanCanvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
+    try {
+      var img = ctx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+      var code = jsQR(img.data, img.width, img.height);
+      if (code && code.data) handleScanned(code.data);
+    } catch (e) { /* a bad frame is skipped; scanning continues */ }
+  }
+  if (scannerActive) scannerRaf = requestAnimationFrame(scanTick);
+}
+function openScanner() {
+  var v = $('scannerView');
+  v.hidden = false;
+  document.body.style.overflow = 'hidden';
+  window.scrollTo(0, 0);
+  $('scannerStatus').textContent = 'Point your camera at a Kua QR tag.';
+  $('scannerNoVideo').hidden = true;
+  var video = $('scannerVideo');
+  video.style.display = '';
+  if (typeof jsQR !== 'function') {
+    showScannerError('The scanner could not load. Close the app fully and open it again.');
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showScannerError('This phone cannot open the camera from the app. You can still open an animal from the list.');
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (stream) {
+    scannerStream = stream;
+    video.srcObject = stream;
+    return video.play();
+  }).then(function () {
+    scannerActive = true;
+    scannerCoolUntil = 0;
+    scanTick();
+  }).catch(function (err) {
+    if (err && err.name === 'NotFoundError') {
+      showScannerError('No camera was found on this phone. You can still open an animal from the list.');
+    } else {
+      showScannerError('Camera permission is needed to scan. Allow camera access for Kua in your phone settings, then try again.');
+    }
+  });
+}
+
+/* ---- Print a QR label for a pen or cage: the code large, the
+   animal's name, its tag and the farm name. Only the label prints. ---- */
+function animalQrLabelHtml(a) {
+  var qr = qrDataUrl('https://kuafarmersapp.com/a/' + a.id);
+  return '<div class="qr-label">' +
+    (qr ? '<img src="' + qr + '" alt="QR tag for ' + esc(a.name) + '">' : '') +
+    '<p class="qr-label-name">' + esc(a.name) + '</p>' +
+    '<p class="qr-label-tag">Tag ' + esc(a.tag) + '</p>' +
+    '<p class="qr-label-farm">' + esc(state.profile.farm || 'Kua Farmers App') + '</p>' +
+    '<p class="qr-label-hint">Scan with Kua Farmers App</p>' +
+    '</div>';
+}
+function printAnimalQr(a) {
+  var pa = $('printArea');
+  pa.innerHTML = animalQrLabelHtml(a);
+  pa.hidden = false;
+  window.print();
+  setTimeout(function () { pa.hidden = true; pa.innerHTML = ''; }, 500);
+}
 function hideAnimalDetailPage() {
   var pg = $('animalDetailPage');
   if (pg) pg.hidden = true;
@@ -1317,7 +1444,7 @@ function openAnimalDetail(id) {
     (a.dob ? '<div class="kv"><span>Born or bought</span><b>' + fmtDate(a.dob) + '</b></div>' : '') +
     (a.notes ? '<div class="kv"><span>Notes</span><b>' + esc(a.notes) + '</b></div>' : '') +
     '<div class="qr-wrap">' + (qr ? '<img src="' + qr + '" alt="QR tag for ' + esc(a.name) + '">' : '') +
-    '<p><span class="pill pill-gold qr-tag">Tag ' + esc(a.tag) + '</span></p><p class="fineprint">Scan this tag at the market, the vet or the farm gate to open ' + esc(a.name) + '’s record.</p></div>' +
+    '<p><span class="pill pill-gold qr-tag">Tag ' + esc(a.tag) + '</span></p><p class="fineprint">Print this code and stick it on the pen — scan it with Kua to open ' + esc(a.name) + '’s record.</p></div>' +
     '<p class="subhead">Vaccination &amp; health history</p><ul class="timeline">' + (vacs || '<li class="empty-note">No vaccinations recorded yet.</li>') + '</ul>' +
     '<div class="form-row"><div><select class="input" id="vacTreatment"><option>PPR</option><option>Deworming</option><option>Anthrax</option><option>CBPP</option><option>Swine fever</option><option>Newcastle</option><option>Other</option></select></div>' +
     '<div><input class="input" id="vacDate" type="date" value="' + todayStr() + '"></div></div>' +
@@ -1331,7 +1458,8 @@ function openAnimalDetail(id) {
     '<button class="btn btn-ghost" type="button" id="hbAddBtn">Add note</button></div>' +
     '<p class="subhead">Photo records</p><div class="photo-grid">' + photos + '</div>' +
     '<label class="btn btn-ghost" for="animalPhotoInput">Add a photo</label><input id="animalPhotoInput" type="file" accept="image/*" hidden>' +
-    '<div class="btn-row"><button class="btn btn-ghost" type="button" id="animalEditBtn">Edit</button>' +
+    '<div class="btn-row"><button class="btn btn-ghost" type="button" id="printQrBtn">Print QR code</button>' +
+    '<button class="btn btn-ghost" type="button" id="animalEditBtn">Edit</button>' +
     '<button class="btn btn-danger-ghost" type="button" id="animalDelBtn">Delete animal</button></div>';
   $('vacAddBtn').addEventListener('click', function () {
     var treatment = $('vacTreatment').value;
@@ -1362,6 +1490,7 @@ function openAnimalDetail(id) {
       openAnimalDetail(id); render();
     });
   });
+  $('printQrBtn').addEventListener('click', function () { printAnimalQr(a); });
   $('animalEditBtn').addEventListener('click', function () {
     hideAnimalDetailPage();
     $('animalId').value = a.id;
@@ -1401,7 +1530,7 @@ function logPondFeeding(p) {
   if (feedItem && Number(feedItem.qty) > 0) {
     feedItem.qty = Number(feedItem.qty) - 1;
     save();
-    return p.name + ' fed. One bag of ' + fish.toLowerCase() + ' feed used — ' + Number(feedItem.qty) + ' left.';
+    return p.name + ' fed. ' + fish.toLowerCase() + ' feed used — ' + Number(feedItem.qty) + ' ' + feedItem.unit + ' left.';
   }
   save();
   return p.name + ' marked fed today.';
@@ -1953,6 +2082,8 @@ function wireButtons() {
     $('animalFormTitle').textContent = 'Add animal';
     openSheet('sheet-animal-form');
   });
+  $('scanQrBtn').addEventListener('click', function () { openScanner(); });
+  $('scannerClose').addEventListener('click', function () { closeScanner(); });
   $('addPondBtn').addEventListener('click', function () {
     $('pondForm').reset();
     $('pondId').value = '';

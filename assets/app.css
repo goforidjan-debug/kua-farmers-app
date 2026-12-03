@@ -51,6 +51,7 @@ h2.screen-title { font-size: 1.5rem; margin: 4px 0 12px; }
 .green { color: var(--green); }
 .center { text-align: center; }
 .hidden { display: none !important; }
+[hidden] { display: none !important; }
 .screen { padding: 0 18px 110px; }
 button { font-family: inherit; }
 
@@ -106,6 +107,8 @@ textarea.input { resize: vertical; }
 .ob-feats { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 20px; }
 .ob-feats div { background: #f6faf4; border: 1px solid #e2ece1; border-radius: 14px; padding: 11px 12px; font-size: .8rem; font-weight: 700; color: #0a2e20; }
 .ob-feats span { display: block; color: #4c6154; font-weight: 600; font-size: .74rem; margin-top: 2px; }
+.ob-policies { margin-top: 14px; }
+.ob-policies a { color: var(--green); font-weight: 700; }
 
 /* ---- onboarding ---- */
 .onboard-wrap { padding: 28px 20px 96px; text-align: center; }
@@ -204,7 +207,7 @@ textarea.input { resize: vertical; }
 .weather-date { margin: 6px 0 0; color: #bcd6c4; font-size: .85rem; }
 .weather-temp-row { display: flex; align-items: flex-end; gap: 12px; }
 .weather-temp { font-size: 3rem; font-weight: 800; margin: 6px 0 0; line-height: 1.1; }
-.weather-cond { margin: 0 0 10px; font-size: 1rem; font-weight: 700; color: #eaf5ec; }
+.weather-cond { margin: 0 0 10px; font-size: .7rem; font-weight: 700; color: #eaf5ec; }
 .weather-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .weather-chip { background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .18); border-radius: 999px; padding: 5px 10px; font-size: .78rem; font-weight: 700; color: #fff; }
 .weather-ico { width: 44px; height: 44px; color: var(--gold); flex-shrink: 0; }
@@ -316,14 +319,14 @@ textarea.input { resize: vertical; }
 .tab-ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---- profile ---- */
-.profile-card { display: flex; gap: 14px; align-items: center; }
+.profile-card { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
 .profile-logo { width: 72px; height: 72px; border-radius: 20px; object-fit: cover; border: 2px solid #c9971c; background: #fff; flex-shrink: 0; }
 .profile-card > div { flex: 1; min-width: 0; }
 .profile-name { font-weight: 800; color: var(--green); font-size: 1.15rem; margin: 0; }
 .profile-farm { margin: 0; font-weight: 700; }
 .profile-meta { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
 .profile-types { font-weight: 700; color: var(--green); margin: 0 0 8px; }
-.profile-types-chip { display: inline-block; background: #eef6ef; color: #0a2e20; border-radius: 999px; padding: 4px 10px; font-size: .8rem; font-weight: 700; margin: 6px 0 0; }
+.profile-types-chip { display: inline-block; background: #eef6ef; color: #0a2e20; border-radius: 999px; padding: 4px 10px; font-size: .8rem; font-weight: 700; margin: 12px 0 0; width: max-content; max-width: 100%; }
 .plan-card { border-color: var(--gold); background: linear-gradient(160deg, #06231a, #0a2e20); color: #fff; }
 .plan-card .card-eyebrow { color: #e8b93b; }
 .plan-name { font-size: 1.2rem; font-weight: 800; color: var(--green); margin: 0 0 4px; }
@@ -335,6 +338,7 @@ textarea.input { resize: vertical; }
 
 .settings-list { display: flex; flex-direction: column; }
 .settings-row { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 12px 2px; cursor: pointer; font-family: inherit; color: var(--ink); }
+a.settings-row { text-decoration: none; }
 .settings-row:last-child { border-bottom: 0; }
 .settings-text strong { display: block; font-weight: 800; color: var(--green); font-size: 1rem; }
 .settings-sub { display: block; color: var(--muted); font-size: .88rem; margin-top: 2px; }
@@ -384,6 +388,27 @@ textarea.input { resize: vertical; }
 .animal-detail-top h2 { font-size: 1.35rem; }
 .detail-card { border: 1.5px solid var(--line); border-radius: var(--radius); padding: 14px; margin: 14px 0; background: #fff; }
 .detail-card .subhead { margin-top: 0; }
+
+/* ---- QR scanner: full-screen camera view ---- */
+.scanner-view { position: fixed; inset: 0; z-index: 45; background: #06231a; color: #fff; display: flex; flex-direction: column; padding: 16px 18px calc(20px + env(safe-area-inset-bottom)); }
+.scanner-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.scanner-top h2 { color: #fff; font-size: 1.25rem; }
+.scanner-top .btn-ghost { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .5); }
+.scanner-frame-wrap { position: relative; flex: 1; min-height: 0; border-radius: 18px; overflow: hidden; background: #000; }
+.scanner-frame-wrap video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scanner-frame { position: absolute; left: 50%; top: 50%; width: 230px; height: 230px; max-width: 72vw; max-height: 72vw; transform: translate(-50%, -50%); border: 3px solid #e8b93b; border-radius: 18px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .5); }
+.scanner-novideo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #fff; font-weight: 700; margin: 0; }
+.scanner-status { text-align: center; font-weight: 800; margin: 16px 0 4px; }
+.scanner-hint { text-align: center; color: #bcd6c4; margin: 0; font-size: .9rem; }
+#scanQrBtn { margin-bottom: 14px; }
+
+/* ---- QR print label: one label per animal, for the pen or cage ---- */
+.qr-label { text-align: center; padding: 32px 16px; color: #14201a; background: #fff; }
+.qr-label img { width: 260px; height: 260px; }
+.qr-label-name { font-size: 1.6rem; font-weight: 800; color: #092b1d; margin: 16px 0 2px; }
+.qr-label-tag { font-size: 1.1rem; font-weight: 700; color: #4c6154; margin: 0 0 4px; }
+.qr-label-farm { font-size: 1.05rem; font-weight: 700; color: #092b1d; margin: 0 0 12px; }
+.qr-label-hint { font-size: .9rem; color: #4c6154; margin: 0; }
 
 /* ---- toast ---- */
 .toast {
