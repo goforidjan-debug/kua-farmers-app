@@ -450,6 +450,17 @@ function deriveWeather(json, now) {
 }
 /* __KUA_WEATHER_DERIVE_END__ */
 
+/* Short condition labels for the narrow 3-day forecast tiles — the full
+   label still shows on the today row. Same meaning, fewer words. */
+var SYMBOL_LABELS_SHORT = {
+  'Light rain showers': 'Light rain', 'Rain showers': 'Rain', 'Heavy rain showers': 'Heavy rain',
+  'Light snow showers': 'Light snow', 'Snow showers': 'Snow', 'Heavy snow showers': 'Heavy snow',
+  'Light sleet showers': 'Light sleet', 'Sleet showers': 'Sleet', 'Heavy sleet showers': 'Heavy sleet',
+  'Rain showers and thunder': 'Rain & thunder', 'Heavy rain and thunder': 'Heavy rain & thunder',
+  'Light rain and thunder': 'Light rain & thunder', 'Rain and thunder': 'Rain & thunder'
+};
+function shortCond(label) { return SYMBOL_LABELS_SHORT[label] || label; }
+
 function fetchWeather(key, town) {
   if (!town || typeof town.lat !== 'number') return Promise.resolve(null);
   var cached = loadCachedWeather(key);
@@ -498,7 +509,7 @@ function renderWeatherLive(town, live, fetchedAt) {
     return '<div class="weather-day"><p class="weather-day-name">' + esc(d.label) + '</p>' +
       '<p class="weather-day-temp">' + Math.round(d.high) + '° / ' + Math.round(d.low) + '°</p>' +
       '<p class="weather-day-rain">' + d.rain.toFixed(1) + ' mm rain</p>' +
-      '<p class="weather-day-cond">' + esc(d.cond) + '</p></div>';
+      '<p class="weather-day-cond">' + esc(shortCond(d.cond)) + '</p></div>';
   }).join('');
   $('weatherForecast').hidden = false;
   $('weatherUpdated').textContent = 'Last updated ' + fmtUpdated(fetchedAt);

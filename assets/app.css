@@ -82,11 +82,11 @@ textarea.input { resize: vertical; }
 .form-row > div { flex: 1; min-width: 0; }
 .form-error { color: var(--danger); font-weight: 700; margin: 0 0 10px; }
 .fineprint { color: var(--muted); font-size: .85rem; }
-/* ---- sign-up footer: feature tiles, like the prototype ---- */
-.ob-free { text-align: center; margin-top: 14px; }
-.ob-feats { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: .85rem; }
-.ob-feats li { background: var(--green-pale); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
-.ob-feats li strong { color: var(--green); display: block; margin-bottom: 2px; }
+/* ---- sign-up footer: feature tiles, exactly as the prototype ---- */
+.ob-free { text-align: center; margin-top: 12px; }
+.ob-feats { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 20px; }
+.ob-feats div { background: #f6faf4; border: 1px solid #e2ece1; border-radius: 14px; padding: 11px 12px; font-size: .8rem; font-weight: 700; color: #0a2e20; }
+.ob-feats span { display: block; color: #4c6154; font-weight: 600; font-size: .74rem; margin-top: 2px; }
 
 /* ---- onboarding ---- */
 .onboard-wrap { padding: 28px 20px 96px; text-align: center; }
@@ -157,6 +157,15 @@ textarea.input { resize: vertical; }
 .weather-ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .sample-note { font-size: .8rem; color: var(--muted); margin: 8px 0 0; }
 .weather-card .sample-note { color: #a9c4b2; }
+.weather-forecast { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.weather-day { min-width: 0; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); border-radius: 10px; padding: 10px 6px; text-align: center; }
+.weather-day-name { font-weight: 800; font-size: .85rem; color: #fff; margin: 0; overflow-wrap: break-word; }
+.weather-day-temp { font-weight: 800; color: var(--gold); margin: 3px 0 0; overflow-wrap: break-word; }
+.weather-day-rain, .weather-day-cond { font-size: .8rem; color: #cfe0d4; margin: 2px 0 0; overflow-wrap: break-word; }
+.weather-day-cond { line-height: 1.25; }
+.weather-updated { font-size: .8rem; color: #a9c4b2; margin: 10px 0 0; }
+.weather-credit { font-size: .8rem; color: #a9c4b2; margin: 4px 0 0; }
+.weather-credit a { color: var(--gold); }
 .price-list { display: flex; flex-direction: column; gap: 8px; }
 .price-row { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .price-row:last-child { border-bottom: 0; padding-bottom: 0; }
