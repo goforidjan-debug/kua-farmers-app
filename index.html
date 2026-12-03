@@ -54,6 +54,17 @@
         </select>
         <p class="field-hint">Your country sets your currency.</p>
 
+        <div id="obRegionRow" hidden>
+          <label class="field-label" for="obRegion">Region</label>
+          <select class="input" id="obRegion"></select>
+        </div>
+
+        <label class="field-label" for="obTown">Town / city</label>
+        <select class="input" id="obTown" required>
+          <option value="" selected>Select your country first</option>
+        </select>
+        <p class="field-hint">Pick the town nearest your farm — the weather shown is for that town. If yours isn't listed, pick the nearest one.</p>
+
         <p class="field-label">What kind of farming do you do?</p>
         <div class="type-grid" id="obTypes">
           <button type="button" class="type-card" data-type="crop">
@@ -93,12 +104,7 @@
         <button class="btn btn-primary btn-block" type="submit">Start farming</button>
         <p class="fineprint">Your records stay on your phone. No account needed.</p>
         <p class="fineprint ob-free">Free for up to 15 animals. No card needed. Works without internet.</p>
-        <ul class="ob-feats">
-          <li><strong>One-tap sale</strong> — Sell produce and the cash book &amp; stock update themselves</li>
-          <li><strong>QR tag per animal</strong> — Vaccinations, heat and breeding in one scan</li>
-          <li><strong>Invoices with your logo</strong> — Look like a real business, every sale</li>
-          <li><strong>Prices &amp; weather daily</strong> — Maize, catfish and tilapia on your home screen</li>
-        </ul>
+        <div class="ob-feats"><div>One-tap sale<span>Sell produce and the cash book &amp; stock update themselves</span></div><div>QR tag per animal<span>Vaccinations, heat and breeding in one scan</span></div><div>Invoices with your logo<span>Look like a real business, every sale</span></div><div>Prices &amp; weather daily<span>Maize, catfish and tilapia on your home screen</span></div></div>
       </form>
     </div>
   </section>
@@ -129,7 +135,10 @@
             </div>
             <span class="weather-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 1 5 5c2 .5 3 2 3 4a4 4 0 0 1-4 4H8a4 4 0 0 1-3-6.5A5 5 0 0 1 12 3z"/><path d="M8 18l-1 2m6-2l-1 2m6-2l-1 2"/></svg></span>
           </div>
-          <p class="sample-note">Sample weather — live forecasts come with the next update.</p>
+          <div class="weather-forecast" id="weatherForecast" hidden></div>
+          <p class="weather-updated" id="weatherUpdated" hidden></p>
+          <p class="weather-credit" id="weatherCredit" hidden>Data from <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a></p>
+          <p class="sample-note" id="weatherSampleNote">Sample weather — live forecasts come with the next update.</p>
         </div>
 
         <div class="card">
@@ -455,6 +464,13 @@
     <input class="input" id="peFarm" type="text" required>
     <label class="field-label" for="peCountry">Country</label>
     <select class="input" id="peCountry" required></select>
+    <div id="peRegionRow" hidden>
+      <label class="field-label" for="peRegion">Region</label>
+      <select class="input" id="peRegion"></select>
+    </div>
+    <label class="field-label" for="peTown">Town / city</label>
+    <select class="input" id="peTown" required></select>
+    <p class="field-hint">Pick the town nearest your farm — the weather shown is for that town. If yours isn't listed, pick the nearest one.</p>
     <p class="field-label">Farm logo</p>
     <div class="logo-upload">
       <img id="peLogoPreview" class="logo-preview" src="assets/kua-farmers-app-logo.png" alt="Farm logo preview">
