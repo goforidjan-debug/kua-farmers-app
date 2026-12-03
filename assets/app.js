@@ -476,6 +476,37 @@ var SYMBOL_LABELS_SHORT = {
 };
 function shortCond(label) { return SYMBOL_LABELS_SHORT[label] || label; }
 
+/* ---- weather icons: inline SVG only, never emoji. The icon must match
+   the condition words next to it — the old static rain cloud showed rain
+   even on a clear day. Same gold colour and 44px size as before (the
+   .weather-ico CSS strokes whatever SVG sits inside it). Mapped from the
+   condition label so live, cached and sample weather all get the right
+   icon. Order matters: thunder/snow/rain are checked before cloud. ---- */
+var WEATHER_ICON_SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+var WEATHER_ICON_PARTLY = '<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><path d="M8 2.5v1.5M2.5 8h1.5M4.1 4.1l1.1 1.1M11.9 4.1l-1.1 1.1"/><path d="M8 19h10a3 3 0 0 0 .6-5.9 4.4 4.4 0 0 0-8.5-.9A3.2 3.2 0 0 0 8 19z"/></svg>';
+var WEATHER_ICON_CLOUD = '<svg viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 1 5 5c2 .5 3 2 3 4a4 4 0 0 1-4 4H8a4 4 0 0 1-3-6.5A5 5 0 0 1 12 3z"/></svg>';
+var WEATHER_ICON_RAIN = '<svg viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 1 5 5c2 .5 3 2 3 4a4 4 0 0 1-4 4H8a4 4 0 0 1-3-6.5A5 5 0 0 1 12 3z"/><path d="M8 18l-1 2m6-2l-1 2m6-2l-1 2"/></svg>';
+var WEATHER_ICON_THUNDER = '<svg viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 1 5 5c2 .5 3 2 3 4a4 4 0 0 1-4 4H8a4 4 0 0 1-3-6.5A5 5 0 0 1 12 3z"/><path d="M13 16.5l-3 4h2l-1.5 4 4-5h-2l1.5-3z" fill="currentColor" stroke="none"/></svg>';
+var WEATHER_ICON_SNOW = '<svg viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 1 5 5c2 .5 3 2 3 4a4 4 0 0 1-4 4H8a4 4 0 0 1-3-6.5A5 5 0 0 1 12 3z"/><circle cx="8" cy="19.5" r="1" fill="currentColor" stroke="none"/><circle cx="13" cy="19.5" r="1" fill="currentColor" stroke="none"/><circle cx="18" cy="19.5" r="1" fill="currentColor" stroke="none"/></svg>';
+var WEATHER_ICON_FOG = '<svg viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 1 5 5c2 .5 3 2 3 4a4 4 0 0 1-4 4H8a4 4 0 0 1-3-6.5A5 5 0 0 1 12 3z"/><path d="M7 18.5h10M9.5 21.5h7"/></svg>';
+var WEATHER_ICON_HAZE = '<svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="3.5"/><path d="M12 2.5v1.5M12 15.5v1M5 6.5l1.2 1.2M17.8 6.5l-1.2 1.2M3.5 10h1.5M19 10h1.5"/><path d="M6 19h12M8.5 21.5h7"/></svg>';
+function weatherIconFor(cond) {
+  var c = String(cond || '').toLowerCase();
+  if (/thunder/.test(c)) return WEATHER_ICON_THUNDER;
+  if (/snow|sleet/.test(c)) return WEATHER_ICON_SNOW;
+  if (/rain|shower/.test(c)) return WEATHER_ICON_RAIN;
+  if (/fog/.test(c)) return WEATHER_ICON_FOG;
+  if (/haze|hazy/.test(c)) return WEATHER_ICON_HAZE;
+  if (/partly|intervals/.test(c)) return WEATHER_ICON_PARTLY;
+  if (/cloudy|cloud/.test(c)) return WEATHER_ICON_CLOUD;
+  if (/clear|sunny|fair/.test(c)) return WEATHER_ICON_SUN;
+  return WEATHER_ICON_PARTLY;
+}
+function setWeatherIcon(cond) {
+  var el = $('weatherIco');
+  if (el) el.innerHTML = weatherIconFor(cond);
+}
+
 function fetchWeather(key, town) {
   if (!town || typeof town.lat !== 'number') return Promise.resolve(null);
   var cached = loadCachedWeather(key);
@@ -518,6 +549,7 @@ function renderWeatherLive(town, live, fetchedAt) {
   $('weatherDate').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   $('weatherTemp').textContent = Math.round(t.temp) + '°C';
   $('weatherCond').textContent = t.cond;
+  setWeatherIcon(t.cond);
   var chips = ['Rain · ' + t.rain.toFixed(1) + ' mm today'];
   if (t.windKmh !== null) chips.push('Wind · ' + Math.round(t.windKmh) + ' km/h');
   if (t.humidity !== null) chips.push('Humidity · ' + Math.round(t.humidity) + '%');
@@ -540,6 +572,7 @@ function renderWeatherSample(town, code) {
   $('weatherDate').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   $('weatherTemp').textContent = w.temp + '°C';
   $('weatherCond').textContent = w.cond;
+  setWeatherIcon(w.cond);
   $('weatherChips').innerHTML = '<span class="weather-chip">Wind · ' + w.wind + ' km/h</span>';
   $('weatherForecast').hidden = true;
   $('weatherForecast').innerHTML = '';
