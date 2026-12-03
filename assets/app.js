@@ -8,6 +8,12 @@ var FREE_ANIMAL_LIMIT = 15;
 var PRO_PRICE = '$2.99 / month';
 var PAYPAL_CLIENT_ID = 'AeG62OZurGcvcyqpjXGcX4orrxnjFzcV7oMW4X2vGhB3SODfaSseGv739J9aJMLKps6yY5-yfz73BKbf';
 var PAYPAL_PLAN_ID = 'P-2Y923127109934506NMIVIOQ';
+/* Yearly plan ($29.99 / year) — Godwin must create the yearly plan in
+   PayPal (same Business account, product "Kua Farmers App", $29.99
+   every 12 months) and paste its plan ID here. While this is empty,
+   only the monthly plan shows in the upgrade sheet — no dead button. */
+var PAYPAL_PLAN_ID_YEARLY = '';
+var PAYPAL_BUTTON_ID_YEARLY = 'paypal-button-container-yearly';
 var PAYPAL_BUTTON_ID = 'paypal-button-container-P-2Y923127109934506NMIVIOQ';
 
 /* ---- countries: alphabetical, no country first. Choosing sets currency.
@@ -613,6 +619,8 @@ function blankState() {
     reminders: [],
     plan: 'free',
     subscriptionId: '',
+    trialEndsAt: null,
+    trialUsed: false,
     upgradeNotified: false,
     invoiceSeq: 0
   };
@@ -650,6 +658,27 @@ function save() {
     toast('Storage is full — back up your data, then delete a few photos.');
     return false;
   }
+}
+
+/* ---- Pro status: a paid Pro subscription, or an active 1-month free
+   trial. Every gate and Pro check goes through isPro(), so a trial
+   unlocks exactly what a paid subscription unlocks, and only while
+   it lasts. When a trial ends, the farmer falls back to Free — animals
+   already added stay, the 15-animal gate just blocks adding more.
+   Nothing is ever deleted. The trial needs no network or payment. */
+function trialActive() {
+  return !!state.trialEndsAt && Date.now() < state.trialEndsAt;
+}
+function isPro() {
+  return state.plan === 'pro' || trialActive();
+}
+function trialDaysLeft() {
+  if (!state.trialEndsAt) return 0;
+  return Math.max(1, Math.ceil((state.trialEndsAt - Date.now()) / 86400000));
+}
+function trialLabel() {
+  var d = trialDaysLeft();
+  return d + (d === 1 ? ' day' : ' days');
 }
 
 /* ---- utils ---- */
@@ -733,7 +762,7 @@ function openSheet(id) {
   $(id).hidden = false;
   $('sheetBackdrop').hidden = false;
   document.body.style.overflow = 'hidden';
-  if (id === 'sheet-upgrade') renderPayPalButton();
+  if (id === 'sheet-upgrade') { renderUpgradeSheet(); renderPayPalButton(); }
 }
 function closeSheets() {
   if (openSheetId) { $(openSheetId).hidden = true; openSheetId = null; }
@@ -932,7 +961,7 @@ function enterApp() {
 /* Deep link: opening the app with #upgrade (e.g. from the website's
    Pro button) opens the upgrade sheet once the farmer is signed in. */
 function maybeOpenUpgradeFromHash() {
-  if (window.location.hash === '#upgrade' && state.onboarded && state.plan === 'free') {
+  if (window.location.hash === '#upgrade' && state.onboarded && !isPro()) {
     openSheet('sheet-upgrade');
   }
 }
@@ -1016,10 +1045,11 @@ function renderHome() {
   $('hdrBellDot').hidden = !anyOpen;
   /* farm at a glance */
   var plural = { Goat: 'goats', Sheep: 'sheep', Cattle: 'cattle', Pig: 'pigs', Rabbit: 'rabbits', Poultry: 'poultry', Other: 'other animals' };
+  var singular = { Goat: 'goat', Sheep: 'sheep', Cattle: 'head of cattle', Pig: 'pig', Rabbit: 'rabbit', Poultry: 'bird', Other: 'animal' };
   var speciesCounts = {};
   state.animals.forEach(function (a) { speciesCounts[a.species] = (speciesCounts[a.species] || 0) + 1; });
   $('tileAnimalsValue').textContent = state.animals.length + (state.animals.length === 1 ? ' animal' : ' animals');
-  $('tileAnimalsSub').textContent = state.animals.length ? Object.keys(speciesCounts).map(function (k) { return speciesCounts[k] + ' ' + (plural[k] || k.toLowerCase() + 's'); }).join(' · ') : 'No animals yet';
+  $('tileAnimalsSub').textContent = state.animals.length ? Object.keys(speciesCounts).map(function (k) { var n = speciesCounts[k]; return n + ' ' + (n === 1 ? (singular[k] || k.toLowerCase()) : (plural[k] || k.toLowerCase() + 's')); }).join(' · ') : 'No animals yet';
   var totalFish = 0;
   var fishKinds = {};
   state.ponds.forEach(function (p) { totalFish += Number(p.count || 0); fishKinds[p.species === 'tilapia' ? 'tilapia' : 'catfish'] = true; });
@@ -1036,9 +1066,11 @@ function renderHome() {
 
 /* ---- records ---- */
 function renderRecords() {
-  var note = state.plan === 'free'
+  var note = !isPro()
     ? state.animals.length + ' of ' + FREE_ANIMAL_LIMIT + ' animals on the Free plan.'
-    : 'Pro plan — unlimited animals.';
+    : (state.plan === 'pro'
+      ? 'Pro plan — unlimited animals.'
+      : 'Free trial — ' + trialLabel() + ' left.');
   $('animalPlanNote').textContent = note;
   $('animalList').innerHTML = state.animals.length ? state.animals.map(function (a) {
     var vcount = (a.vaccinations || []).length;
@@ -1287,17 +1319,22 @@ function renderProfile() {
   $('profileTypes').textContent = typesDisplay();
   $('settingsCountrySub').textContent = country().name + ' · ' + country().currency + ' (' + country().symbol.trim() + ')';
   $('settingsTypesSub').textContent = typesDisplay();
-  if (state.plan === 'free') {
+  if (state.plan === 'pro') {
+    $('planName').textContent = 'Pro plan';
+    $('planDesc').textContent = 'Unlimited animals.';
+    $('planProgress').style.display = 'none';
+    $('upgradeBtn').style.display = 'none';
+  } else if (trialActive()) {
+    $('planName').textContent = 'Free trial';
+    $('planDesc').textContent = 'Free trial — ' + trialLabel() + ' left of unlimited animals.';
+    $('planProgress').style.display = 'none';
+    $('upgradeBtn').style.display = '';
+  } else {
     $('planName').textContent = 'Free plan';
     $('planDesc').textContent = state.animals.length + ' of ' + FREE_ANIMAL_LIMIT + ' animals on the free plan.';
     $('planProgress').style.display = '';
     $('planProgressFill').style.width = Math.min(100, (state.animals.length / FREE_ANIMAL_LIMIT) * 100) + '%';
     $('upgradeBtn').style.display = '';
-  } else {
-    $('planName').textContent = 'Pro plan';
-    $('planDesc').textContent = 'Unlimited animals.';
-    $('planProgress').style.display = 'none';
-    $('upgradeBtn').style.display = 'none';
   }
 }
 
@@ -1320,21 +1357,25 @@ function loadPayPalSdk() {
   }
   return paypalSdkPromise;
 }
-var paypalRendered = false;
-function renderPayPalButton() {
-  if (state.plan !== 'free' || paypalRendered) return;
-  var box = $(PAYPAL_BUTTON_ID);
-  if (!box) return;
+var paypalRendered = {};
+function mountPayPalButton(planId, boxId) {
+  if (paypalRendered[boxId]) return;
+  paypalRendered[boxId] = true; /* mark mounting synchronously — the SDK
+    resolves asynchronously, so two rapid calls would otherwise both
+    render a button into the same container. */
+  var box = $(boxId);
+  if (!box) { paypalRendered[boxId] = false; return; }
   loadPayPalSdk().then(function (ok) {
     if (!ok || !window.paypal) {
-      $('paypalFallback').hidden = false;
+      paypalRendered[boxId] = false; /* allow a retry next time the sheet opens */
+      var fb = boxId === PAYPAL_BUTTON_ID ? $('paypalFallback') : $('paypalFallbackYearly');
+      if (fb) fb.hidden = false;
       return;
     }
-    paypalRendered = true;
     window.paypal.Buttons({
       style: { shape: 'rect', color: 'gold', layout: 'vertical', label: 'subscribe' },
       createSubscription: function (data, actions) {
-        return actions.subscription.create({ plan_id: PAYPAL_PLAN_ID });
+        return actions.subscription.create({ plan_id: planId });
       },
       onApprove: function (data) {
         state.plan = 'pro';
@@ -1342,13 +1383,55 @@ function renderPayPalButton() {
         save(); render(); closeSheets();
         toast('Welcome to Pro — unlimited animals for your farm.');
       },
-      onCancel: function () { toast('No charge made — your free plan is still active.'); },
+      onCancel: function () { toast('No charge made — nothing has changed.'); },
       onError: function () {
-        $('paypalFallback').hidden = false;
+        var fb = boxId === PAYPAL_BUTTON_ID ? $('paypalFallback') : $('paypalFallbackYearly');
+        if (fb) fb.hidden = false;
         toast('PayPal had a problem — please try again.');
       }
-    }).render('#' + PAYPAL_BUTTON_ID);
+    }).render('#' + boxId);
   });
+}
+/* Monthly $2.99 / month — the original button, unchanged behaviour. A
+   farmer on a free trial can still subscribe before the trial ends. */
+function renderPayPalButton() {
+  if (state.plan === 'pro') return;
+  mountPayPalButton(PAYPAL_PLAN_ID, PAYPAL_BUTTON_ID);
+}
+/* Yearly $29.99 / year — renders only once the yearly plan ID is set
+   (see PAYPAL_PLAN_ID_YEARLY). Same approval path as monthly. */
+function renderPayPalButtonYearly() {
+  if (!PAYPAL_PLAN_ID_YEARLY || state.plan === 'pro') return;
+  mountPayPalButton(PAYPAL_PLAN_ID_YEARLY, PAYPAL_BUTTON_ID_YEARLY);
+}
+
+/* ---- upgrade sheet: Monthly / Yearly choice + 1-month free trial.
+   The Yearly choice and its PayPal button appear only once the yearly
+   plan ID is set. The trial button shows only before the trial has
+   ever been used — after that, never again, even once it expires. */
+var upgradeBilling = 'monthly';
+function renderUpgradeSheet() {
+  var yearlyReady = !!PAYPAL_PLAN_ID_YEARLY;
+  $('planChoice').hidden = !yearlyReady;
+  if (!yearlyReady) upgradeBilling = 'monthly';
+  $('monthlyPlan').hidden = upgradeBilling !== 'monthly';
+  $('yearlyPlan').hidden = upgradeBilling !== 'yearly';
+  $('planMonthlyBtn').classList.toggle('is-active', upgradeBilling === 'monthly');
+  $('planYearlyBtn').classList.toggle('is-active', upgradeBilling === 'yearly');
+  $('trialBtn').hidden = !(state.plan === 'free' && !state.trialUsed);
+  if (upgradeBilling === 'yearly') renderPayPalButtonYearly();
+}
+function setUpgradeBilling(billing) {
+  upgradeBilling = billing;
+  renderUpgradeSheet();
+}
+/* 1-month free trial: Pro for 30 days, no payment, fully offline. */
+function startFreeTrial() {
+  if (state.plan === 'pro' || state.trialUsed) return;
+  state.trialEndsAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
+  state.trialUsed = true;
+  save(); render(); closeSheets();
+  toast('Your free month of Pro has started — unlimited animals for 30 days.');
 }
 
 /* ---- detail sheets ---- */
@@ -1750,7 +1833,7 @@ function wireForms() {
     var name = $('animalName').value.trim();
     if (!name) { err.textContent = 'Please name the animal.'; err.hidden = false; return; }
     var id = $('animalId').value;
-    if (!id && state.plan === 'free' && state.animals.length >= FREE_ANIMAL_LIMIT) {
+    if (!id && !isPro() && state.animals.length >= FREE_ANIMAL_LIMIT) {
       err.hidden = true;
       closeSheets();
       openSheet('sheet-upgrade');
@@ -2140,7 +2223,7 @@ function wireButtons() {
   $('tilePlots').addEventListener('click', function () { showTab('records'); showRec('crops'); });
   $('tileStock').addEventListener('click', function () { showTab('stock'); });
   $('addAnimalBtn').addEventListener('click', function () {
-    if (state.plan === 'free' && state.animals.length >= FREE_ANIMAL_LIMIT) {
+    if (!isPro() && state.animals.length >= FREE_ANIMAL_LIMIT) {
       openSheet('sheet-upgrade');
       toast('Free plan holds ' + FREE_ANIMAL_LIMIT + ' animals. Upgrade for unlimited.');
       return;
@@ -2246,6 +2329,9 @@ function wireButtons() {
     toast('Farming types saved.');
   });
   $('upgradeBtn').addEventListener('click', function () { openSheet('sheet-upgrade'); });
+  $('trialBtn').addEventListener('click', startFreeTrial);
+  $('planMonthlyBtn').addEventListener('click', function () { setUpgradeBilling('monthly'); });
+  $('planYearlyBtn').addEventListener('click', function () { setUpgradeBilling('yearly'); });
   $('installGuideBtn').addEventListener('click', function () { openSheet('sheet-install-guide'); });
   $('exportBtn').addEventListener('click', function () {
     downloadFile('kua-farmers-backup-' + todayStr() + '.json', JSON.stringify(state, null, 2), 'application/json');

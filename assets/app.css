@@ -375,6 +375,13 @@ a.settings-row { text-decoration: none; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .sheet-head h3 { margin-bottom: 0; }
 .sheet-text { color: var(--ink); }
+
+/* Upgrade sheet: Monthly / Yearly choice */
+.plan-choice { display: flex; gap: 8px; margin: 12px 0 4px; }
+.plan-choice-btn { flex: 1; background: #fff; color: var(--green); border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 6px; font-size: .95rem; font-weight: 700; cursor: pointer; }
+.plan-choice-btn span { display: block; font-size: .8rem; font-weight: 400; color: var(--muted); margin-top: 2px; }
+.plan-choice-btn.is-active { border-color: var(--gold); background: var(--gold-soft); }
+#trialBtn { margin-top: 14px; }
 .invoice-total { font-size: 1.1rem; color: var(--green); }
 .kv { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .kv:last-child { border-bottom: 0; }
