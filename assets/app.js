@@ -10,22 +10,275 @@ var PAYPAL_CLIENT_ID = 'AeG62OZurGcvcyqpjXGcX4orrxnjFzcV7oMW4X2vGhB3SODfaSseGv73
 var PAYPAL_PLAN_ID = 'P-2Y923127109934506NMIVIOQ';
 var PAYPAL_BUTTON_ID = 'paypal-button-container-P-2Y923127109934506NMIVIOQ';
 
-/* ---- countries: alphabetical, no country first. Choosing sets currency. ---- */
+/* ---- countries: alphabetical, no country first. Choosing sets currency.
+   lat/lon are the capital cities, for the MET Norway live weather. ---- */
 var COUNTRIES = [
-  { code: 'BFA', name: 'Burkina Faso', currency: 'XOF', symbol: 'CFA ', decimals: 0 },
-  { code: 'CIV', name: "Côte d'Ivoire", currency: 'XOF', symbol: 'CFA ', decimals: 0 },
-  { code: 'GHA', name: 'Ghana', currency: 'GHS', symbol: '₵', decimals: 2 },
-  { code: 'IND', name: 'India', currency: 'INR', symbol: '₹', decimals: 2 },
-  { code: 'KEN', name: 'Kenya', currency: 'KES', symbol: 'KSh ', decimals: 2 },
-  { code: 'NGA', name: 'Nigeria', currency: 'NGN', symbol: '₦', decimals: 2 },
-  { code: 'ZAF', name: 'South Africa', currency: 'ZAR', symbol: 'R ', decimals: 2 },
-  { code: 'TZA', name: 'Tanzania', currency: 'TZS', symbol: 'TSh ', decimals: 2 },
-  { code: 'UGA', name: 'Uganda', currency: 'UGX', symbol: 'USh ', decimals: 0 },
-  { code: 'ZMB', name: 'Zambia', currency: 'ZMW', symbol: 'ZK ', decimals: 2 }
+  { code: 'BFA', name: 'Burkina Faso', currency: 'XOF', symbol: 'CFA ', decimals: 0, lat: 12.37, lon: -1.52 },
+  { code: 'CIV', name: "Côte d'Ivoire", currency: 'XOF', symbol: 'CFA ', decimals: 0, lat: 6.83, lon: -5.29 },
+  { code: 'GHA', name: 'Ghana', currency: 'GHS', symbol: '₵', decimals: 2, lat: 5.56, lon: -0.20 },
+  { code: 'IND', name: 'India', currency: 'INR', symbol: '₹', decimals: 2, lat: 28.61, lon: 77.21 },
+  { code: 'KEN', name: 'Kenya', currency: 'KES', symbol: 'KSh ', decimals: 2, lat: -1.29, lon: 36.82 },
+  { code: 'NGA', name: 'Nigeria', currency: 'NGN', symbol: '₦', decimals: 2, lat: 9.06, lon: 7.50 },
+  { code: 'ZAF', name: 'South Africa', currency: 'ZAR', symbol: 'R ', decimals: 2, lat: -25.75, lon: 28.23 },
+  { code: 'TZA', name: 'Tanzania', currency: 'TZS', symbol: 'TSh ', decimals: 2, lat: -6.16, lon: 35.75 },
+  { code: 'UGA', name: 'Uganda', currency: 'UGX', symbol: 'USh ', decimals: 0, lat: 0.35, lon: 32.58 },
+  { code: 'ZMB', name: 'Zambia', currency: 'ZMW', symbol: 'ZK ', decimals: 2, lat: -15.39, lon: 28.32 }
 ];
 
-/* ---- SAMPLE market prices and weather (labelled as samples in the UI).
-   Live prices and forecasts come with the next update. ---- */
+/* ---- towns for the live weather: the farmer picks the town nearest
+   their farm and the forecast is for that town. NO GPS — the app never
+   reads the phone's location. Ghana is organised by region (16
+   regions); other countries use a flat list, capital first and
+   default. Coordinates verified against OpenStreetMap/Nominatim,
+   max 4 decimals (MET Norway rejects 5+). If a farmer's town is not
+   listed, they pick the nearest one — the capital is the default. ---- */
+var GHANA_REGIONS = [
+  { name: 'Greater Accra', towns: [
+    { name: 'Accra', lat: 5.5571, lon: -0.2012 },
+    { name: 'Tema', lat: 5.6596, lon: -0.0097 },
+    { name: 'Madina', lat: 5.6865, lon: -0.1677 },
+    { name: 'Ashaiman', lat: 5.6944, lon: -0.0295 },
+    { name: 'Dodowa', lat: 5.88, lon: -0.1047 }
+  ]},
+  { name: 'Ashanti', towns: [
+    { name: 'Kumasi', lat: 6.6986, lon: -1.6233 },
+    { name: 'Obuasi', lat: 6.2115, lon: -1.6894 },
+    { name: 'Ejisu', lat: 6.714, lon: -1.4666 },
+    { name: 'Mampong', lat: 7.0561, lon: -1.4042 },
+    { name: 'Konongo', lat: 6.6231, lon: -1.2148 }
+  ]},
+  { name: 'Eastern', towns: [
+    { name: 'Koforidua', lat: 6.1003, lon: -0.2615 },
+    { name: 'Nkawkaw', lat: 6.5528, lon: -0.7698 },
+    { name: 'Nsawam', lat: 5.8144, lon: -0.3458 },
+    { name: 'Akim Oda', lat: 5.9204, lon: -0.9854 },
+    { name: 'Somanya', lat: 6.1048, lon: -0.0148 }
+  ]},
+  { name: 'Central', towns: [
+    { name: 'Cape Coast', lat: 5.1081, lon: -1.2417 },
+    { name: 'Winneba', lat: 5.3501, lon: -0.6213 },
+    { name: 'Elmina', lat: 5.0859, lon: -1.3506 },
+    { name: 'Agona Swedru', lat: 5.5345, lon: -0.7008 },
+    { name: 'Kasoa', lat: 5.5326, lon: -0.4375 }
+  ]},
+  { name: 'Western', towns: [
+    { name: 'Takoradi', lat: 4.8874, lon: -1.7519 },
+    { name: 'Sekondi', lat: 4.9275, lon: -1.749 },
+    { name: 'Tarkwa', lat: 5.3109, lon: -1.9924 },
+    { name: 'Axim', lat: 4.8654, lon: -2.2422 },
+    { name: 'Bogoso', lat: 5.5687, lon: -2.0055 }
+  ]},
+  { name: 'Western North', towns: [
+    { name: 'Sefwi Wiawso', lat: 6.2053, lon: -2.4882 },
+    { name: 'Bibiani', lat: 6.4529, lon: -2.315 },
+    { name: 'Enchi', lat: 5.8232, lon: -2.8237 },
+    { name: 'Juaboso', lat: 6.3416, lon: -2.8235 }
+  ]},
+  { name: 'Volta', towns: [
+    { name: 'Ho', lat: 6.6127, lon: 0.4689 },
+    { name: 'Hohoe', lat: 7.1532, lon: 0.4777 },
+    { name: 'Keta', lat: 5.9216, lon: 0.9911 },
+    { name: 'Aflao', lat: 6.116, lon: 1.1914 },
+    { name: 'Kpando', lat: 6.9972, lon: 0.2937 }
+  ]},
+  { name: 'Oti', towns: [
+    { name: 'Dambai', lat: 8.0676, lon: 0.1795 },
+    { name: 'Jasikan', lat: 7.4112, lon: 0.4706 },
+    { name: 'Nkwanta', lat: 8.2627, lon: 0.5214 },
+    { name: 'Kadjebi', lat: 7.5259, lon: 0.4761 }
+  ]},
+  { name: 'Northern', towns: [
+    { name: 'Tamale', lat: 9.4052, lon: -0.8424 },
+    { name: 'Yendi', lat: 9.4466, lon: -0.0035 },
+    { name: 'Savelugu', lat: 9.6261, lon: -0.8259 },
+    { name: 'Bimbilla', lat: 8.8593, lon: 0.0557 }
+  ]},
+  { name: 'Savannah', towns: [
+    { name: 'Damongo', lat: 9.0851, lon: -1.8201 },
+    { name: 'Bole', lat: 9.0325, lon: -2.4895 },
+    { name: 'Salaga', lat: 8.5506, lon: -0.5197 },
+    { name: 'Sawla', lat: 9.2727, lon: -2.4139 }
+  ]},
+  { name: 'North East', towns: [
+    { name: 'Nalerigu', lat: 10.5255, lon: -0.3702 },
+    { name: 'Walewale', lat: 10.3477, lon: -0.8023 },
+    { name: 'Gambaga', lat: 10.5309, lon: -0.4382 },
+    { name: 'Bunkpurugu', lat: 10.5188, lon: 0.0963 }
+  ]},
+  { name: 'Upper East', towns: [
+    { name: 'Bolgatanga', lat: 10.7854, lon: -0.8487 },
+    { name: 'Bawku', lat: 11.0608, lon: -0.2423 },
+    { name: 'Navrongo', lat: 10.8928, lon: -1.0884 },
+    { name: 'Zebilla', lat: 10.9399, lon: -0.483 }
+  ]},
+  { name: 'Upper West', towns: [
+    { name: 'Wa', lat: 10.0623, lon: -2.5054 },
+    { name: 'Tumu', lat: 10.8925, lon: -1.9841 },
+    { name: 'Lawra', lat: 10.6428, lon: -2.8931 },
+    { name: 'Jirapa', lat: 10.5366, lon: -2.7009 }
+  ]},
+  { name: 'Bono', towns: [
+    { name: 'Sunyani', lat: 7.3384, lon: -2.3309 },
+    { name: 'Berekum', lat: 7.4505, lon: -2.5825 },
+    { name: 'Dormaa Ahenkro', lat: 7.2712, lon: -2.8733 },
+    { name: 'Wenchi', lat: 7.738, lon: -2.1035 }
+  ]},
+  { name: 'Bono East', towns: [
+    { name: 'Techiman', lat: 7.585, lon: -1.9364 },
+    { name: 'Kintampo', lat: 8.0537, lon: -1.7289 },
+    { name: 'Atebubu', lat: 7.7535, lon: -0.9878 },
+    { name: 'Nkoranza', lat: 7.5625, lon: -1.7039 }
+  ]},
+  { name: 'Ahafo', towns: [
+    { name: 'Goaso', lat: 6.8035, lon: -2.5172 },
+    { name: 'Bechem', lat: 7.0878, lon: -2.0246 },
+    { name: 'Duayaw Nkwanta', lat: 7.1723, lon: -2.1027 },
+    { name: 'Kenyasi', lat: 6.9781, lon: -2.3836 }
+  ]}
+];
+var COUNTRY_CITIES = {
+  BFA: [
+    { name: 'Ouagadougou', lat: 12.3682, lon: -1.5271 },
+    { name: 'Bobo-Dioulasso', lat: 11.1766, lon: -4.2961 },
+    { name: 'Koudougou', lat: 12.2515, lon: -2.3652 },
+    { name: 'Banfora', lat: 10.6427, lon: -4.7526 },
+    { name: 'Ouahigouya', lat: 13.581, lon: -2.4177 },
+    { name: 'Kaya', lat: 13.0856, lon: -1.084 },
+    { name: "Fada N'gourma", lat: 12.0608, lon: 0.3592 },
+    { name: 'Dédougou', lat: 12.4629, lon: -3.4601 }
+  ],
+  CIV: [
+    { name: 'Yamoussoukro', lat: 6.82, lon: -5.2776 },
+    { name: 'Abidjan', lat: 5.3204, lon: -4.0161 },
+    { name: 'Bouaké', lat: 7.689, lon: -5.0284 },
+    { name: 'Korhogo', lat: 9.4581, lon: -5.6316 },
+    { name: 'San-Pédro', lat: 4.759, lon: -6.6464 },
+    { name: 'Daloa', lat: 6.8869, lon: -6.453 },
+    { name: 'Man', lat: 7.4103, lon: -7.5504 },
+    { name: 'Gagnoa', lat: 6.1335, lon: -5.9511 }
+  ],
+  IND: [
+    { name: 'New Delhi', lat: 28.6139, lon: 77.209 },
+    { name: 'Mumbai', lat: 19.055, lon: 72.8692 },
+    { name: 'Bengaluru', lat: 12.9768, lon: 77.5901 },
+    { name: 'Chennai', lat: 13.0801, lon: 80.2808 },
+    { name: 'Kolkata', lat: 22.5726, lon: 88.3639 },
+    { name: 'Hyderabad', lat: 17.3606, lon: 78.4741 },
+    { name: 'Pune', lat: 18.5214, lon: 73.8545 },
+    { name: 'Jaipur', lat: 26.9155, lon: 75.819 }
+  ],
+  KEN: [
+    { name: 'Nairobi', lat: -1.3024, lon: 36.8289 },
+    { name: 'Mombasa', lat: -4.0505, lon: 39.6672 },
+    { name: 'Kisumu', lat: -0.1029, lon: 34.7542 },
+    { name: 'Nakuru', lat: -0.2803, lon: 36.0712 },
+    { name: 'Eldoret', lat: 0.5198, lon: 35.2715 },
+    { name: 'Thika', lat: -1.0366, lon: 37.0775 },
+    { name: 'Malindi', lat: -3.2296, lon: 39.9751 },
+    { name: 'Kitale', lat: 1.0181, lon: 35.0002 }
+  ],
+  NGA: [
+    { name: 'Abuja', lat: 9.0643, lon: 7.4893 },
+    { name: 'Lagos', lat: 6.4551, lon: 3.3942 },
+    { name: 'Kano', lat: 11.994, lon: 8.522 },
+    { name: 'Ibadan', lat: 7.3784, lon: 3.8972 },
+    { name: 'Port Harcourt', lat: 4.7677, lon: 7.0189 },
+    { name: 'Kaduna', lat: 10.5183, lon: 7.436 },
+    { name: 'Enugu', lat: 6.5536, lon: 7.4143 },
+    { name: 'Maiduguri', lat: 11.8395, lon: 13.1536 }
+  ],
+  ZAF: [
+    { name: 'Pretoria', lat: -25.7459, lon: 28.1879 },
+    { name: 'Johannesburg', lat: -26.205, lon: 28.0497 },
+    { name: 'Cape Town', lat: -33.9288, lon: 18.4172 },
+    { name: 'Durban', lat: -29.8618, lon: 31.0099 },
+    { name: 'Gqeberha', lat: -33.9619, lon: 25.6187 },
+    { name: 'Bloemfontein', lat: -29.1164, lon: 26.2155 },
+    { name: 'Polokwane', lat: -23.9058, lon: 29.4614 },
+    { name: 'Mbombela', lat: -25.4729, lon: 30.9773 }
+  ],
+  TZA: [
+    { name: 'Dodoma', lat: -6.1791, lon: 35.7468 },
+    { name: 'Dar es Salaam', lat: -6.8161, lon: 39.2804 },
+    { name: 'Arusha', lat: -3.3697, lon: 36.6881 },
+    { name: 'Mwanza', lat: -2.5197, lon: 32.9014 },
+    { name: 'Mbeya', lat: -8.9065, lon: 33.4687 },
+    { name: 'Morogoro', lat: -6.8162, lon: 37.6694 },
+    { name: 'Tanga', lat: -5.0691, lon: 39.0977 },
+    { name: 'Moshi', lat: -3.3486, lon: 37.3435 }
+  ],
+  UGA: [
+    { name: 'Kampala', lat: 0.3177, lon: 32.5814 },
+    { name: 'Jinja', lat: 0.4353, lon: 33.2056 },
+    { name: 'Mbarara', lat: -0.6108, lon: 30.6533 },
+    { name: 'Gulu', lat: 2.7702, lon: 32.3044 },
+    { name: 'Mbale', lat: 0.9766, lon: 34.2022 },
+    { name: 'Masaka', lat: -0.339, lon: 31.7466 },
+    { name: 'Entebbe', lat: 0.0612, lon: 32.4699 },
+    { name: 'Fort Portal', lat: 0.6562, lon: 30.2779 }
+  ],
+  ZMB: [
+    { name: 'Lusaka', lat: -15.4163, lon: 28.2818 },
+    { name: 'Ndola', lat: -12.9693, lon: 28.6366 },
+    { name: 'Kitwe', lat: -12.8204, lon: 28.2156 },
+    { name: 'Livingstone', lat: -17.8531, lon: 25.8614 },
+    { name: 'Chipata', lat: -13.6391, lon: 32.6458 },
+    { name: 'Kabwe', lat: -14.4434, lon: 28.4465 },
+    { name: 'Chingola', lat: -12.5475, lon: 27.86 },
+    { name: 'Solwezi', lat: -12.1821, lon: 26.3991 }
+  ]
+};
+
+/* ---- town helpers: resolve the farmer's chosen town (or the capital
+   default) to coordinates for the weather. Saved profiles from before
+   towns existed carry no town — they fall back to the capital. ---- */
+function townSlug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+function ghanaRegionTowns(regionName) {
+  for (var i = 0; i < GHANA_REGIONS.length; i++) {
+    if (GHANA_REGIONS[i].name === regionName) return GHANA_REGIONS[i].towns;
+  }
+  return GHANA_REGIONS[0].towns;
+}
+function defaultTown(code) {
+  if (code === 'GHA') {
+    var t0 = GHANA_REGIONS[0].towns[0];
+    return { name: t0.name, region: GHANA_REGIONS[0].name, lat: t0.lat, lon: t0.lon };
+  }
+  var list = COUNTRY_CITIES[code] || [];
+  if (list.length) return { name: list[0].name, region: '', lat: list[0].lat, lon: list[0].lon };
+  for (var i = 0; i < COUNTRIES.length; i++) {
+    if (COUNTRIES[i].code === code) return { name: COUNTRIES[i].name, region: '', lat: COUNTRIES[i].lat, lon: COUNTRIES[i].lon };
+  }
+  return { name: '', region: '', lat: null, lon: null };
+}
+function profileTown() {
+  var code = state.profile.country || 'GHA';
+  var t = state.profile.town || '';
+  var r = state.profile.region || '';
+  if (code === 'GHA') {
+    for (var i = 0; i < GHANA_REGIONS.length; i++) {
+      var towns = GHANA_REGIONS[i].towns;
+      for (var j = 0; j < towns.length; j++) {
+        if (towns[j].name === t && (!r || GHANA_REGIONS[i].name === r)) {
+          return { name: towns[j].name, region: GHANA_REGIONS[i].name, lat: towns[j].lat, lon: towns[j].lon };
+        }
+      }
+    }
+    return defaultTown('GHA');
+  }
+  var list = COUNTRY_CITIES[code] || [];
+  for (var k = 0; k < list.length; k++) {
+    if (list[k].name === t) return { name: list[k].name, region: '', lat: list[k].lat, lon: list[k].lon };
+  }
+  return defaultTown(code);
+}
+function townLabel(t) { return t.region ? t.name + ' · ' + t.region : t.name; }
+function weatherCacheKeyFor(code, t) {
+  return 'kua-weather-' + code + '-' + townSlug((t.region ? t.region + ' ' : '') + t.name);
+}
+/* ---- SAMPLE market prices and fallback weather (labelled as samples in the UI).
+   Live weather is fetched from MET Norway; these samples are only the
+   offline fallback. Live prices come with the next update. ---- */
 var SAMPLE_PRICES = {
   BFA: { maize: [22000, '100 kg bag'], catfish: [2500, 'kg'], tilapia: [2200, 'kg'] },
   CIV: { maize: [23000, '100 kg bag'], catfish: [2600, 'kg'], tilapia: [2300, 'kg'] },
@@ -51,11 +304,246 @@ var SAMPLE_WEATHER = {
   ZMB: { temp: 28, cond: 'Sunny', rain: 10, wind: 11 }
 };
 
+/* ---- live weather: MET Norway Locationforecast 2.0.
+   Free, no key. Commercial use allowed (Norwegian Licence for Open
+   Government Data / CC BY 4.0) — the app shows "Data from MET Norway".
+   Rain is shown in MILLIMETRES, never as a %: this API has no rain
+   probability. Cached 3 hours per the MET terms; cached data is always
+   labelled "Last updated ...". Offline or fetch failed: the labelled
+   sample weather stays on screen. ---- */
+var WEATHER_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
+var WEATHER_CACHE_MS = 3 * 60 * 60 * 1000;
+var WEATHER_RETRY_MS = 10 * 60 * 1000;
+var weatherState = { key: '', entry: null, fetching: false, failedAt: 0 };
+
+function loadCachedWeather(key) {
+  try {
+    var raw = localStorage.getItem(key);
+    if (!raw) return null;
+    var parsed = JSON.parse(raw);
+    if (!parsed || !parsed.data || !parsed.data.properties || !parsed.data.properties.timeseries) return null;
+    return parsed;
+  } catch (e) { return null; }
+}
+function saveCachedWeather(key, json) {
+  try {
+    localStorage.setItem(key, JSON.stringify({ fetchedAt: Date.now(), data: json }));
+  } catch (e) { /* cache is a nice-to-have; samples cover a full cache */ }
+}
+
+/* ---- weather derivation (pure functions; the test harness extracts
+   the block between __KUA_WEATHER_DERIVE_START__ and __KUA_WEATHER_DERIVE_END__) ---- */
+/* __KUA_WEATHER_DERIVE_START__ */
+function localDayKey(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+var SYMBOL_LABELS = {
+  clearsky: 'Clear sky', fair: 'Fair', partlycloudy: 'Partly cloudy', cloudy: 'Cloudy',
+  lightrainshowers: 'Light rain showers', rainshowers: 'Rain showers', heavyrainshowers: 'Heavy rain showers',
+  lightrain: 'Light rain', rain: 'Rain', heavyrain: 'Heavy rain',
+  lightsnowshowers: 'Light snow showers', snowshowers: 'Snow showers', heavysnowshowers: 'Heavy snow showers',
+  lightsnow: 'Light snow', snow: 'Snow', heavysnow: 'Heavy snow',
+  lightsleetshowers: 'Light sleet showers', sleetshowers: 'Sleet showers', heavysleetshowers: 'Heavy sleet showers',
+  lightsleet: 'Light sleet', sleet: 'Sleet', heavysleet: 'Heavy sleet',
+  lightrainshowersandthunder: 'Rain showers and thunder', rainshowersandthunder: 'Rain and thunder',
+  heavyrainshowersandthunder: 'Heavy rain and thunder',
+  lightrainandthunder: 'Light rain and thunder', rainandthunder: 'Rain and thunder',
+  fog: 'Fog'
+};
+function symbolLabel(code) {
+  if (!code) return '';
+  var base = String(code).replace(/_(day|night|polartwilight)$/, '');
+  if (SYMBOL_LABELS[base]) return SYMBOL_LABELS[base];
+  return base.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, function (c) { return c.toUpperCase(); });
+}
+/* Derive today + the next 3 days from a Locationforecast response.
+   Times are UTC in the response; days are grouped by the farmer's LOCAL
+   date on this device. Rain = sum of hourly (next_1_hours)
+   precipitation_amount in millimetres. Beyond the hourly range MET only
+   sends 6-hour steps: for a day with no next_1_hours data at all, rain
+   is the sum of that day's next_6_hours blocks instead (each block
+   covers its own 6 hours, so they add up to the day). Never sum both:
+   a 6-hour block overlaps the hourly entries inside it. */
+function deriveWeather(json, now) {
+  now = now || new Date();
+  var series = (json && json.properties && json.properties.timeseries) || [];
+  var byDay = {};
+  var order = [];
+  series.forEach(function (e) {
+    var t = new Date(e.time);
+    if (isNaN(t.getTime())) return;
+    var key = localDayKey(t);
+    if (!byDay[key]) { byDay[key] = []; order.push(key); }
+    byDay[key].push(e);
+  });
+  if (!order.length) return null;
+  /* current conditions: the latest entry at or before now, else the first */
+  var current = null;
+  for (var i = 0; i < series.length; i++) {
+    var t = new Date(series[i].time);
+    if (t <= now) current = series[i]; else break;
+  }
+  if (!current) current = series[0];
+  function daySummary(key) {
+    var es = byDay[key] || [];
+    var high = null, low = null, rain1h = 0, rain6h = 0, has1h = false;
+    var symCounts = {};
+    es.forEach(function (e) {
+      var det = (e.data && e.data.instant && e.data.instant.details) || {};
+      if (typeof det.air_temperature === 'number') {
+        high = high === null ? det.air_temperature : Math.max(high, det.air_temperature);
+        low = low === null ? det.air_temperature : Math.min(low, det.air_temperature);
+      }
+      var n1 = e.data && e.data.next_1_hours;
+      if (n1 && n1.details && typeof n1.details.precipitation_amount === 'number') {
+        rain1h += n1.details.precipitation_amount;
+        has1h = true;
+      }
+      var n6 = e.data && e.data.next_6_hours;
+      if (n6 && n6.details && typeof n6.details.precipitation_amount === 'number') {
+        rain6h += n6.details.precipitation_amount;
+      }
+      var sym = (n1 && n1.summary && n1.summary.symbol_code) ||
+        (e.data && e.data.next_6_hours && e.data.next_6_hours.summary && e.data.next_6_hours.summary.symbol_code);
+      if (sym) {
+        var base = String(sym).replace(/_(day|night|polartwilight)$/, '');
+        symCounts[base] = (symCounts[base] || 0) + 1;
+      }
+    });
+    var cond = '';
+    var best = 0;
+    Object.keys(symCounts).forEach(function (s) {
+      if (symCounts[s] > best) { best = symCounts[s]; cond = s; }
+    });
+    /* Rain: hourly sums where they exist; 6-hour blocks only for days
+       beyond the hourly range (otherwise the day would read 0 mm). */
+    return { key: key, high: high, low: low, rain: has1h ? rain1h : rain6h, cond: symbolLabel(cond) };
+  }
+  var todayKey = localDayKey(now);
+  var todayIdx = order.indexOf(todayKey);
+  if (todayIdx === -1) { todayKey = order[0]; todayIdx = 0; }
+  var todaySum = daySummary(todayKey);
+  var curDet = (current.data && current.data.instant && current.data.instant.details) || {};
+  var curSym = (current.data && current.data.next_1_hours && current.data.next_1_hours.summary && current.data.next_1_hours.summary.symbol_code) ||
+    (current.data && current.data.next_6_hours && current.data.next_6_hours.summary && current.data.next_6_hours.summary.symbol_code);
+  var days = [];
+  for (var d = 1; d <= 3; d++) {
+    var key = order[todayIdx + d];
+    if (!key) break;
+    var s = daySummary(key);
+    var date = new Date(key + 'T12:00:00');
+    s.label = d === 1 ? 'Tomorrow' : date.toLocaleDateString('en-GB', { weekday: 'short' });
+    days.push(s);
+  }
+  return {
+    today: {
+      temp: (typeof curDet.air_temperature === 'number') ? curDet.air_temperature : todaySum.high,
+      cond: symbolLabel(curSym) || todaySum.cond,
+      humidity: (typeof curDet.relative_humidity === 'number') ? curDet.relative_humidity : null,
+      windKmh: (typeof curDet.wind_speed === 'number') ? curDet.wind_speed * 3.6 : null,
+      rain: todaySum.rain,
+      high: todaySum.high,
+      low: todaySum.low
+    },
+    days: days
+  };
+}
+/* __KUA_WEATHER_DERIVE_END__ */
+
+function fetchWeather(key, town) {
+  if (!town || typeof town.lat !== 'number') return Promise.resolve(null);
+  var cached = loadCachedWeather(key);
+  if (!navigator.onLine) return Promise.resolve(cached);
+  var url = WEATHER_URL + '?lat=' + town.lat + '&lon=' + town.lon;
+  return fetch(url).then(function (r) {
+    if (!r.ok) throw new Error('weather ' + r.status);
+    return r.json();
+  }).then(function (json) {
+    if (!json || !json.properties || !json.properties.timeseries) throw new Error('weather bad data');
+    var entry = { fetchedAt: Date.now(), data: json };
+    saveCachedWeather(key, json);
+    return entry;
+  }).catch(function () { return cached; });
+}
+function maybeFetchWeather(key, town) {
+  if (weatherState.fetching) return;
+  var entry = weatherState.entry;
+  if (entry && entry.fetchedAt && (Date.now() - entry.fetchedAt) < WEATHER_CACHE_MS) return;
+  if (weatherState.failedAt && (Date.now() - weatherState.failedAt) < WEATHER_RETRY_MS) return;
+  weatherState.fetching = true;
+  fetchWeather(key, town).then(function (fresh) {
+    weatherState.fetching = false;
+    if (!fresh) { weatherState.failedAt = Date.now(); return; }
+    weatherState.failedAt = 0;
+    if (weatherState.key === key) {
+      weatherState.entry = fresh;
+      renderWeather();
+    }
+  });
+}
+function fmtUpdated(ts) {
+  var d = new Date(ts);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ', ' +
+    d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+function renderWeatherLive(town, live, fetchedAt) {
+  var t = live.today;
+  $('weatherPlace').textContent = townLabel(town);
+  $('weatherTemp').textContent = Math.round(t.temp) + '°C';
+  var meta = t.cond + ' · Rain ' + t.rain.toFixed(1) + ' mm expected';
+  if (t.windKmh !== null) meta += ' · Wind ' + Math.round(t.windKmh) + ' km/h';
+  if (t.humidity !== null) meta += ' · Humidity ' + Math.round(t.humidity) + '%';
+  $('weatherMeta').textContent = meta;
+  $('weatherForecast').innerHTML = live.days.map(function (d) {
+    return '<div class="weather-day"><p class="weather-day-name">' + esc(d.label) + '</p>' +
+      '<p class="weather-day-temp">' + Math.round(d.high) + '° / ' + Math.round(d.low) + '°</p>' +
+      '<p class="weather-day-rain">' + d.rain.toFixed(1) + ' mm rain</p>' +
+      '<p class="weather-day-cond">' + esc(d.cond) + '</p></div>';
+  }).join('');
+  $('weatherForecast').hidden = false;
+  $('weatherUpdated').textContent = 'Last updated ' + fmtUpdated(fetchedAt);
+  $('weatherUpdated').hidden = false;
+  $('weatherCredit').hidden = false;
+  $('weatherSampleNote').hidden = true;
+}
+function renderWeatherSample(town, code) {
+  var w = SAMPLE_WEATHER[code] || SAMPLE_WEATHER.GHA;
+  $('weatherPlace').textContent = townLabel(town);
+  $('weatherTemp').textContent = w.temp + '°C';
+  $('weatherMeta').textContent = w.cond + ' · Rain ' + w.rain + '% · Wind ' + w.wind + ' km/h';
+  $('weatherForecast').hidden = true;
+  $('weatherForecast').innerHTML = '';
+  $('weatherUpdated').hidden = true;
+  $('weatherCredit').hidden = true;
+  $('weatherSampleNote').hidden = false;
+}
+function renderWeather() {
+  var c = country();
+  var town = profileTown();
+  var key = weatherCacheKeyFor(c.code, town);
+  if (weatherState.key !== key) {
+    weatherState.key = key;
+    weatherState.entry = loadCachedWeather(key);
+    weatherState.fetching = false;
+    weatherState.failedAt = 0;
+  }
+  var live = null;
+  if (weatherState.entry && weatherState.entry.data) {
+    try { live = deriveWeather(weatherState.entry.data, new Date()); } catch (e) { live = null; }
+  }
+  if (live && live.today && live.today.temp !== null) {
+    renderWeatherLive(town, live, weatherState.entry.fetchedAt);
+  } else {
+    renderWeatherSample(town, c.code);
+  }
+  maybeFetchWeather(key, town);
+}
+
 /* ---- state ---- */
 function blankState() {
   return {
     v: 1, onboarded: false,
-    profile: { name: '', farm: '', country: '', logo: '' },
+    profile: { name: '', farm: '', country: '', region: '', town: '', logo: '' },
     types: [],
     animals: [], ponds: [], plots: [], stock: [],
     sales: [], expenses: [], invoices: [],
@@ -218,8 +706,57 @@ function fillCountrySelect(sel, current) {
     sel.appendChild(o);
   });
 }
+/* Region + town pickers. Ghana: pick a region first, then a town in
+   it. Other countries: one flat town list, capital first and default.
+   The town select always ends up with a value once a country is
+   chosen — the capital is the default, so a farmer who never touches
+   it still gets the capital's forecast. */
+function fillRegionSelect(sel, current) {
+  sel.innerHTML = '';
+  GHANA_REGIONS.forEach(function (r) {
+    var o = document.createElement('option');
+    o.value = r.name;
+    o.textContent = r.name + ' Region';
+    if (r.name === current) o.selected = true;
+    sel.appendChild(o);
+  });
+}
+function fillTownSelect(sel, code, region, current) {
+  var towns = [];
+  if (code === 'GHA') {
+    towns = ghanaRegionTowns(region);
+    if (!towns.length) towns = ghanaRegionTowns(GHANA_REGIONS[0].name);
+  } else {
+    towns = COUNTRY_CITIES[code] || [];
+  }
+  sel.innerHTML = '';
+  towns.forEach(function (t) {
+    var o = document.createElement('option');
+    o.value = t.name;
+    o.textContent = t.name;
+    if (t.name === current) o.selected = true;
+    sel.appendChild(o);
+  });
+  if (!current && towns.length) sel.value = towns[0].name;
+}
+function syncLocation(prefix, fromState) {
+  var cc = $(prefix + 'Country').value;
+  var isGhana = cc === 'GHA';
+  $(prefix + 'RegionRow').hidden = !isGhana;
+  if (isGhana) {
+    var region = fromState ? (state.profile.region || 'Greater Accra') : ($(prefix + 'Region').value || 'Greater Accra');
+    fillRegionSelect($(prefix + 'Region'), region);
+    fillTownSelect($(prefix + 'Town'), 'GHA', region, fromState ? (state.profile.town || '') : '');
+  } else if (cc) {
+    fillTownSelect($(prefix + 'Town'), cc, '', fromState ? (state.profile.town || '') : '');
+  } else {
+    $(prefix + 'Town').innerHTML = '<option value="" selected>Select your country first</option>';
+  }
+}
 function initOnboarding() {
   fillCountrySelect($('obCountry'), '');
+  $('obCountry').addEventListener('change', function () { syncLocation('ob', false); });
+  $('obRegion').addEventListener('change', function () { fillTownSelect($('obTown'), 'GHA', $('obRegion').value, ''); });
   document.querySelectorAll('#obTypes .type-card').forEach(function (card) {
     card.addEventListener('click', function () {
       var t = card.getAttribute('data-type');
@@ -253,7 +790,7 @@ function initOnboarding() {
     if (!ccode) { err.textContent = 'Please choose your country.'; err.hidden = false; return; }
     if (!types.length) { err.textContent = 'Please pick at least one kind of farming.'; err.hidden = false; return; }
     err.hidden = true;
-    state.profile = { name: name, farm: farm, country: ccode, logo: obLogoData };
+    state.profile = { name: name, farm: farm, country: ccode, region: ccode === 'GHA' ? $('obRegion').value : '', town: $('obTown').value, logo: obLogoData };
     state.types = types;
     state.onboarded = true;
     save();
@@ -351,10 +888,7 @@ function computeReminders() {
 function renderHome() {
   $('homeGreeting').textContent = greeting() + ', ' + (state.profile.name || 'farmer');
   var c = country();
-  var w = SAMPLE_WEATHER[c.code] || SAMPLE_WEATHER.GHA;
-  $('weatherPlace').textContent = c.name;
-  $('weatherTemp').textContent = w.temp + '°C';
-  $('weatherMeta').textContent = w.cond + ' · Rain ' + w.rain + '% · Wind ' + w.wind + ' km/h';
+  renderWeather();
   var p = SAMPLE_PRICES[c.code] || SAMPLE_PRICES.GHA;
   $('priceList').innerHTML =
     '<div class="price-row"><span class="price-name">Maize</span><span class="price-val">' + money(p.maize[0]) + ' <span class="price-unit">/ ' + esc(p.maize[1]) + '</span></span></div>' +
@@ -601,7 +1135,8 @@ function refreshAvatar() {
 function renderProfile() {
   $('profileName').textContent = state.profile.name || '—';
   $('profileFarm').textContent = state.profile.farm || '—';
-  $('profileMeta').textContent = country().name + ' · ' + country().currency;
+  var town = profileTown();
+  $('profileMeta').textContent = country().name + ' · ' + country().currency + ' · ' + townLabel(town);
   $('profileLogo').src = state.profile.logo || 'assets/kua-farmers-app-logo.png';
   $('profileTypes').textContent = typesDisplay();
   if (state.plan === 'free') {
@@ -1071,6 +1606,8 @@ function wireForms() {
     state.profile.name = name;
     state.profile.farm = farm;
     state.profile.country = ccode;
+    state.profile.region = ccode === 'GHA' ? $('peRegion').value : '';
+    state.profile.town = $('peTown').value;
     if (window._peLogoData) state.profile.logo = window._peLogoData;
     save(); closeSheets(); render();
     toast('Profile saved.');
@@ -1249,10 +1786,13 @@ function wireButtons() {
     $('peName').value = state.profile.name;
     $('peFarm').value = state.profile.farm;
     fillCountrySelect($('peCountry'), state.profile.country);
+    syncLocation('pe', true);
     $('peLogoPreview').src = state.profile.logo || 'assets/kua-farmers-app-logo.png';
     window._peLogoData = '';
     openSheet('sheet-profile-edit');
   });
+  $('peCountry').addEventListener('change', function () { syncLocation('pe', false); });
+  $('peRegion').addEventListener('change', function () { fillTownSelect($('peTown'), 'GHA', $('peRegion').value, ''); });
   $('peLogoInput').addEventListener('change', function () {
     var f = this.files && this.files[0];
     if (!f) return;
