@@ -495,11 +495,24 @@
 
 <div class="sheet" id="sheet-upgrade" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" hidden>
   <h3 id="upgradeTitle">Upgrade to Pro</h3>
-  <p class="sheet-text"><strong>$2.99 / month</strong> — unlimited animals for the whole farm.</p>
+  <div class="plan-choice" id="planChoice" hidden>
+    <button class="plan-choice-btn is-active" id="planMonthlyBtn" type="button">Monthly<span>$2.99 / month</span></button>
+    <button class="plan-choice-btn" id="planYearlyBtn" type="button">Yearly<span>$29.99 / year</span></button>
+  </div>
+  <div id="monthlyPlan">
+    <p class="sheet-text"><strong>$2.99 / month</strong> — unlimited animals for the whole farm.</p>
+    <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
+    <div id="paypal-button-container-P-2Y923127109934506NMIVIOQ"></div>
+    <p class="sheet-text" id="paypalFallback" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
+  </div>
+  <div id="yearlyPlan" hidden>
+    <p class="sheet-text"><strong>$29.99 / year</strong> — unlimited animals for the whole farm. Save $5.89 a year.</p>
+    <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
+    <div id="paypal-button-container-yearly"></div>
+    <p class="sheet-text" id="paypalFallbackYearly" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
+  </div>
   <p class="sheet-text">Your free plan includes 15 animals. Everything else stays the same — your records, stock and cash book are already yours.</p>
-  <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
-  <div id="paypal-button-container-P-2Y923127109934506NMIVIOQ"></div>
-  <p class="sheet-text" id="paypalFallback" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
+  <button class="btn btn-primary btn-block" id="trialBtn" type="button" hidden>Start 1-month free trial — no payment needed</button>
   <div class="btn-row"><button class="btn btn-ghost" type="button" data-close>Not now</button></div>
 </div>
 
