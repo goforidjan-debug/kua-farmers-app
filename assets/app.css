@@ -228,11 +228,13 @@ textarea.input { resize: vertical; }
 .weather-day-temp { font-weight: 800; color: var(--gold); margin: 3px 0 0; overflow-wrap: break-word; }
 .weather-day-rain, .weather-day-cond { font-size: .8rem; color: #cfe0d4; margin: 2px 0 0; white-space: nowrap; }
 .weather-day-cond { line-height: 1.25; }
-/* At 360px and below the three forecast tiles stack vertically, so
-   even the longest label and rain amount fit on one line. */
+/* Forecast stays a 3-column row at every width — Godwin (Dec 3):
+   the stacked single-column layout made the weather card too long
+   on his 360px phone. Labels stay on one line via nowrap below,
+   with a slightly smaller size at ≤360px so they fit. */
 @media (max-width: 360px) {
-  .weather-forecast { grid-template-columns: 1fr; }
-  .weather-day { text-align: left; padding: 10px 12px; }
+  .weather-day { padding: 10px 4px; }
+  .weather-day-rain, .weather-day-cond { font-size: .72rem; }
 }
 .weather-updated { font-size: .8rem; color: #a9c4b2; margin: 10px 0 0; }
 .weather-credit { font-size: .8rem; color: #a9c4b2; margin: 4px 0 0; }
