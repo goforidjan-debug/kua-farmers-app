@@ -82,6 +82,11 @@ textarea.input { resize: vertical; }
 .form-row > div { flex: 1; min-width: 0; }
 .form-error { color: var(--danger); font-weight: 700; margin: 0 0 10px; }
 .fineprint { color: var(--muted); font-size: .85rem; }
+/* ---- sign-up footer: feature tiles, like the prototype ---- */
+.ob-free { text-align: center; margin-top: 14px; }
+.ob-feats { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: .85rem; }
+.ob-feats li { background: var(--green-pale); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+.ob-feats li strong { color: var(--green); display: block; margin-bottom: 2px; }
 
 /* ---- onboarding ---- */
 .onboard-wrap { padding: 28px 20px 96px; text-align: center; }
