@@ -1,0 +1,1330 @@
+/* Kua Farmers App — real app logic (v1.0.0).
+   Offline-first: all farm data lives on this device in localStorage.
+   No account, no server, no payments connected yet. */
+'use strict';
+
+var STORE_KEY = 'kua-farmers-app-v1';
+var FREE_ANIMAL_LIMIT = 15;
+var PRO_PRICE = '$2.99 / month';
+
+/* ---- countries: alphabetical, no country first. Choosing sets currency. ---- */
+var COUNTRIES = [
+  { code: 'BFA', name: 'Burkina Faso', currency: 'XOF', symbol: 'CFA ', decimals: 0 },
+  { code: 'CIV', name: "Côte d'Ivoire", currency: 'XOF', symbol: 'CFA ', decimals: 0 },
+  { code: 'GHA', name: 'Ghana', currency: 'GHS', symbol: '₵', decimals: 2 },
+  { code: 'IND', name: 'India', currency: 'INR', symbol: '₹', decimals: 2 },
+  { code: 'KEN', name: 'Kenya', currency: 'KES', symbol: 'KSh ', decimals: 2 },
+  { code: 'NGA', name: 'Nigeria', currency: 'NGN', symbol: '₦', decimals: 2 },
+  { code: 'ZAF', name: 'South Africa', currency: 'ZAR', symbol: 'R ', decimals: 2 },
+  { code: 'TZA', name: 'Tanzania', currency: 'TZS', symbol: 'TSh ', decimals: 2 },
+  { code: 'UGA', name: 'Uganda', currency: 'UGX', symbol: 'USh ', decimals: 0 },
+  { code: 'ZMB', name: 'Zambia', currency: 'ZMW', symbol: 'ZK ', decimals: 2 }
+];
+
+/* ---- SAMPLE market prices and weather (labelled as samples in the UI).
+   Live prices and forecasts come with the next update. ---- */
+var SAMPLE_PRICES = {
+  BFA: { maize: [22000, '100 kg bag'], catfish: [2500, 'kg'], tilapia: [2200, 'kg'] },
+  CIV: { maize: [23000, '100 kg bag'], catfish: [2600, 'kg'], tilapia: [2300, 'kg'] },
+  GHA: { maize: [700, '100 kg bag'], catfish: [60, 'kg'], tilapia: [50, 'kg'] },
+  IND: { maize: [2600, '100 kg bag'], catfish: [280, 'kg'], tilapia: [240, 'kg'] },
+  KEN: { maize: [4800, '90 kg bag'], catfish: [550, 'kg'], tilapia: [480, 'kg'] },
+  NGA: { maize: [65000, '100 kg bag'], catfish: [2800, 'kg'], tilapia: [2400, 'kg'] },
+  ZAF: { maize: [550, '100 kg bag'], catfish: [120, 'kg'], tilapia: [110, 'kg'] },
+  TZA: { maize: [90000, '100 kg bag'], catfish: [9000, 'kg'], tilapia: [8000, 'kg'] },
+  UGA: { maize: [140000, '100 kg bag'], catfish: [12000, 'kg'], tilapia: [10000, 'kg'] },
+  ZMB: { maize: [650, '50 kg bag'], catfish: [90, 'kg'], tilapia: [75, 'kg'] }
+};
+var SAMPLE_WEATHER = {
+  BFA: { temp: 34, cond: 'Sunny', rain: 10, wind: 14 },
+  CIV: { temp: 30, cond: 'Cloudy', rain: 40, wind: 11 },
+  GHA: { temp: 31, cond: 'Sunny intervals', rain: 30, wind: 12 },
+  IND: { temp: 32, cond: 'Hazy sunshine', rain: 10, wind: 10 },
+  KEN: { temp: 26, cond: 'Partly cloudy', rain: 25, wind: 13 },
+  NGA: { temp: 32, cond: 'Sunny', rain: 20, wind: 10 },
+  ZAF: { temp: 24, cond: 'Partly cloudy', rain: 15, wind: 16 },
+  TZA: { temp: 29, cond: 'Sunny intervals', rain: 20, wind: 12 },
+  UGA: { temp: 27, cond: 'Rain showers', rain: 55, wind: 9 },
+  ZMB: { temp: 28, cond: 'Sunny', rain: 10, wind: 11 }
+};
+
+/* ---- state ---- */
+function blankState() {
+  return {
+    v: 1, onboarded: false,
+    profile: { name: '', farm: '', country: '', logo: '' },
+    types: [],
+    animals: [], ponds: [], plots: [], stock: [],
+    sales: [], expenses: [], invoices: [],
+    reminders: [],
+    plan: 'free',
+    upgradeNotified: false,
+    invoiceSeq: 0
+  };
+}
+var state = blankState();
+
+function load() {
+  try {
+    var raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.v === 1) { state = parsed; return; }
+    }
+  } catch (e) { /* fresh start on corrupt data */ }
+}
+function save() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    return true;
+  } catch (e) {
+    toast('Storage is full — back up your data, then delete a few photos.');
+    return false;
+  }
+}
+
+/* ---- utils ---- */
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function country() {
+  for (var i = 0; i < COUNTRIES.length; i++) {
+    if (COUNTRIES[i].code === state.profile.country) return COUNTRIES[i];
+  }
+  return COUNTRIES[2];
+}
+function money(n) {
+  var c = country();
+  var v = Number(n) || 0;
+  return c.symbol + v.toLocaleString('en-US', { minimumFractionDigits: c.decimals, maximumFractionDigits: c.decimals });
+}
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function fmtDate(s) {
+  if (!s) return '—';
+  var d = new Date(s + 'T00:00:00');
+  if (isNaN(d)) return s;
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function daysUntil(s) {
+  if (!s) return null;
+  var d = new Date(s + 'T00:00:00').getTime();
+  return Math.round((d - new Date(todayStr() + 'T00:00:00').getTime()) / 86400000);
+}
+function toast(msg) {
+  var t = $('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(t._h);
+  t._h = setTimeout(function () { t.hidden = true; }, 3200);
+}
+function typeLabel(t) {
+  return { crop: 'Crop', livestock: 'Livestock', fish: 'Fish', mixed: 'Mixed' }[t] || t;
+}
+function typesDisplay() {
+  if (!state.types.length) return '—';
+  if (state.types.length > 1) return 'Mixed Farmer — ' + state.types.map(typeLabel).join(' · ');
+  return typeLabel(state.types[0]) + ' Farmer';
+}
+function hasType(t) { return state.types.indexOf(t) !== -1; }
+function moneyTotals() {
+  var earned = 0, spent = 0;
+  state.sales.forEach(function (s) { earned += Number(s.total) || 0; });
+  state.expenses.forEach(function (e) { spent += Number(e.amount) || 0; });
+  return { earned: earned, spent: spent, profit: earned - spent };
+}
+
+/* ---- sheets ---- */
+var openSheetId = null;
+function openSheet(id) {
+  closeSheets();
+  openSheetId = id;
+  $(id).hidden = false;
+  $('sheetBackdrop').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+function closeSheets() {
+  if (openSheetId) { $(openSheetId).hidden = true; openSheetId = null; }
+  $('sheetBackdrop').hidden = true;
+  document.body.style.overflow = '';
+}
+var confirmCb = null;
+function askConfirm(text, cb) {
+  $('confirmText').textContent = text;
+  confirmCb = cb;
+  openSheet('sheet-confirm');
+}
+
+/* ---- image handling: resize to keep on-device storage small ---- */
+function fileToDataUrl(file, maxSize, cb) {
+  var reader = new FileReader();
+  reader.onload = function () {
+    var img = new Image();
+    img.onload = function () {
+      var w = img.width, h = img.height;
+      var scale = Math.min(1, maxSize / Math.max(w, h));
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.round(w * scale);
+      canvas.height = Math.round(h * scale);
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff'; /* JPEG has no transparency: white backing */
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      cb(canvas.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = function () { cb(null); };
+    img.src = reader.result;
+  };
+  reader.onerror = function () { cb(null); };
+  reader.readAsDataURL(file);
+}
+
+/* ---- onboarding ---- */
+var obTypes = {};
+var obLogoData = '';
+function obRefreshTypes() {
+  var cards = document.querySelectorAll('#obTypes .type-card');
+  cards.forEach(function (card) {
+    var t = card.getAttribute('data-type');
+    var on = t === 'mixed'
+      ? (obTypes.crop && obTypes.livestock && obTypes.fish)
+      : !!obTypes[t];
+    card.classList.toggle('selected', !!on);
+  });
+}
+function obSelectedTypes() {
+  var list = [];
+  ['crop', 'livestock', 'fish'].forEach(function (t) { if (obTypes[t]) list.push(t); });
+  return list;
+}
+function fillCountrySelect(sel, current) {
+  sel.innerHTML = '<option value="" selected>Select your country</option>';
+  COUNTRIES.forEach(function (c) {
+    var o = document.createElement('option');
+    o.value = c.code;
+    o.textContent = c.name + ' (' + c.currency + ')';
+    if (c.code === current) o.selected = true;
+    sel.appendChild(o);
+  });
+}
+function initOnboarding() {
+  fillCountrySelect($('obCountry'), '');
+  document.querySelectorAll('#obTypes .type-card').forEach(function (card) {
+    card.addEventListener('click', function () {
+      var t = card.getAttribute('data-type');
+      if (t === 'mixed') {
+        var all = obTypes.crop && obTypes.livestock && obTypes.fish;
+        obTypes = all ? {} : { crop: true, livestock: true, fish: true };
+      } else {
+        obTypes[t] = !obTypes[t];
+      }
+      obRefreshTypes();
+    });
+  });
+  $('obLogoInput').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    fileToDataUrl(f, 512, function (url) {
+      if (!url) { toast('That image could not be read. Try another one.'); return; }
+      obLogoData = url;
+      $('obLogoPreview').src = url;
+    });
+  });
+  $('onboardForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('obError');
+    var name = $('obName').value.trim();
+    var farm = $('obFarm').value.trim();
+    var ccode = $('obCountry').value;
+    var types = obSelectedTypes();
+    if (!name) { err.textContent = 'Please enter your name.'; err.hidden = false; return; }
+    if (!farm) { err.textContent = 'Please enter your farm name.'; err.hidden = false; return; }
+    if (!ccode) { err.textContent = 'Please choose your country.'; err.hidden = false; return; }
+    if (!types.length) { err.textContent = 'Please pick at least one kind of farming.'; err.hidden = false; return; }
+    err.hidden = true;
+    state.profile = { name: name, farm: farm, country: ccode, logo: obLogoData };
+    state.types = types;
+    state.onboarded = true;
+    save();
+    enterApp();
+    toast('Welcome to Kua, ' + name + '.');
+  });
+}
+
+/* ---- navigation ---- */
+var currentTab = 'home';
+var currentRec = 'animals';
+function showTab(name) {
+  currentTab = name;
+  ['home', 'records', 'stock', 'money', 'profile'].forEach(function (t) {
+    $('screen-' + t).hidden = (t !== name);
+  });
+  document.querySelectorAll('.tab').forEach(function (b) {
+    b.classList.toggle('active', b.getAttribute('data-tab') === name);
+  });
+  render();
+  window.scrollTo(0, 0);
+}
+function showRec(name) {
+  currentRec = name;
+  document.querySelectorAll('.seg-btn').forEach(function (b) {
+    b.classList.toggle('active', b.getAttribute('data-rec') === name);
+  });
+  ['animals', 'ponds', 'crops'].forEach(function (r) {
+    $('rec-' + r).hidden = (r !== name);
+  });
+  renderRecords();
+}
+function enterApp() {
+  $('onboarding').hidden = true;
+  $('app').hidden = false;
+  $('hdrFarmName').textContent = state.profile.farm || 'My farm';
+  refreshAvatar();
+  showTab('home');
+}
+
+/* ---- home ---- */
+function greeting() {
+  var h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+function computeReminders() {
+  var out = [];
+  var today = todayStr();
+  state.animals.forEach(function (a) {
+    (a.vaccinations || []).forEach(function (v) {
+      if (v.nextDue) {
+        var d = daysUntil(v.nextDue);
+        if (d !== null && d <= 7) {
+          out.push({ kind: 'Vaccination', text: (v.name || 'Vaccination') + ' due for ' + a.name, due: v.nextDue, urgent: d <= 2 });
+        }
+      }
+    });
+    (a.heat || []).forEach(function (h) {
+      var d = daysUntil(h.date);
+      if (d !== null && d >= 0 && d <= 3) out.push({ kind: 'Breeding', text: 'Watch ' + a.name + ' for heat', due: h.date, urgent: d === 0 });
+    });
+  });
+  state.ponds.forEach(function (p) {
+    if (p.lastFed !== today) {
+      out.push({ kind: 'Feeding', text: 'Feed ' + p.name + ' (' + (p.species === 'tilapia' ? 'Tilapia' : 'Catfish') + ')', due: today, urgent: false });
+    }
+    if (p.harvestBy) {
+      var d = daysUntil(p.harvestBy);
+      if (d !== null && d >= 0 && d <= 14) {
+        out.push({ kind: 'Harvest', text: 'Harvest window for ' + p.name, due: p.harvestBy, urgent: d <= 3 });
+      }
+    }
+  });
+  state.plots.forEach(function (pl) {
+    if (pl.harvestBy) {
+      var d = daysUntil(pl.harvestBy);
+      if (d !== null && d >= 0 && d <= 14) {
+        out.push({ kind: 'Harvest', text: 'Harvest window for ' + pl.name + ' (' + pl.crop + ')', due: pl.harvestBy, urgent: d <= 3 });
+      }
+    }
+  });
+  state.stock.forEach(function (s) {
+    if (Number(s.qty) <= Number(s.lowAt || 0) && Number(s.lowAt || 0) > 0) {
+      out.push({ kind: 'Low stock', text: s.name + ' is running low (' + s.qty + ' ' + s.unit + ' left)', due: today, urgent: true });
+    }
+  });
+  state.reminders.forEach(function (r) {
+    if (!r.done) out.push({ kind: 'Reminder', text: r.text, due: r.due, urgent: daysUntil(r.due) <= 1, manual: true, id: r.id });
+  });
+  out.sort(function (a, b) { return (a.due || '').localeCompare(b.due || ''); });
+  return out;
+}
+function renderHome() {
+  $('homeGreeting').textContent = greeting() + ', ' + (state.profile.name || 'farmer');
+  var c = country();
+  var w = SAMPLE_WEATHER[c.code] || SAMPLE_WEATHER.GHA;
+  $('weatherPlace').textContent = c.name;
+  $('weatherTemp').textContent = w.temp + '°C';
+  $('weatherMeta').textContent = w.cond + ' · Rain ' + w.rain + '% · Wind ' + w.wind + ' km/h';
+  var p = SAMPLE_PRICES[c.code] || SAMPLE_PRICES.GHA;
+  $('priceList').innerHTML =
+    '<div class="price-row"><span class="price-name">Maize</span><span class="price-val">' + money(p.maize[0]) + ' <span class="price-unit">/ ' + esc(p.maize[1]) + '</span></span></div>' +
+    '<div class="price-row"><span class="price-name">Catfish</span><span class="price-val">' + money(p.catfish[0]) + ' <span class="price-unit">/ ' + esc(p.catfish[1]) + '</span></span></div>' +
+    '<div class="price-row"><span class="price-name">Tilapia</span><span class="price-val">' + money(p.tilapia[0]) + ' <span class="price-unit">/ ' + esc(p.tilapia[1]) + '</span></span></div>';
+  var t = moneyTotals();
+  $('moneyEarned').textContent = money(t.earned);
+  $('moneySpent').textContent = money(t.spent);
+  $('moneyProfit').textContent = money(t.profit);
+  var rems = computeReminders();
+  $('reminderList').innerHTML = rems.length ? rems.map(function (r) {
+    var doneBtn = r.manual ? ' <button class="btn btn-ghost btn-small" data-done-reminder="' + r.id + '" type="button">Done</button>' : '';
+    return '<li><strong>' + esc(r.kind) + '.</strong> ' + esc(r.text) +
+      ' <span class="pill' + (r.urgent ? ' pill-red' : '') + '">' + fmtDate(r.due) + '</span>' + doneBtn + '</li>';
+  }).join('') : '<li class="empty-note">No reminders yet. Add animals, ponds or stock and reminders will appear here.</li>';
+  /* getting started */
+  var steps = [];
+  if ((hasType('livestock')) && !state.animals.length) steps.push('Add your first animal');
+  if ((hasType('fish')) && !state.ponds.length) steps.push('Add your first pond');
+  if ((hasType('crop')) && !state.plots.length) steps.push('Add your first crop plot');
+  if (!state.stock.length) steps.push('Add stock — feed, seed or medicine');
+  if (!state.sales.length && !state.expenses.length) steps.push('Record your first sale or expense');
+  $('startCard').style.display = steps.length ? '' : 'none';
+  $('startList').innerHTML = steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
+}
+
+/* ---- records ---- */
+function renderRecords() {
+  var note = state.plan === 'free'
+    ? state.animals.length + ' of ' + FREE_ANIMAL_LIMIT + ' animals on the Free plan.'
+    : 'Pro plan — unlimited animals.';
+  $('animalPlanNote').textContent = note;
+  $('animalList').innerHTML = state.animals.length ? state.animals.map(function (a) {
+    var vcount = (a.vaccinations || []).length;
+    return '<li><button class="row-card" type="button" data-open-animal="' + a.id + '">' +
+      '<p class="row-title">' + esc(a.name) + '</p>' +
+      '<p class="row-sub">' + esc(a.species) + ' · ' + esc(a.sex) + (a.dob ? ' · ' + fmtDate(a.dob) : '') + '</p>' +
+      '<div class="row-meta"><span class="pill">Tag ' + esc(a.tag) + '</span><span class="pill">' + vcount + ' vaccination' + (vcount === 1 ? '' : 's') + '</span></div>' +
+      '</button></li>';
+  }).join('') : '<li class="empty-note">No animals yet. Add your first animal to start its record.</li>';
+  $('pondList').innerHTML = state.ponds.length ? state.ponds.map(function (p) {
+    return '<li><button class="row-card" type="button" data-open-pond="' + p.id + '">' +
+      '<p class="row-title">' + esc(p.name) + '</p>' +
+      '<p class="row-sub">' + (p.species === 'tilapia' ? 'Tilapia' : 'Catfish') + ' · ' + Number(p.count || 0).toLocaleString('en-US') + ' stocked' + (p.harvestBy ? ' · Harvest by ' + fmtDate(p.harvestBy) : '') + '</p>' +
+      '<div class="row-meta"><span class="pill">' + esc(p.feed || 'Feeding not set') + '</span>' + (p.lastFed === todayStr() ? '<span class="pill">Fed today</span>' : '<span class="pill pill-gold">Feeding due</span>') + '</div>' +
+      '</button></li>';
+  }).join('') : '<li class="empty-note">No ponds yet. Add your first pond to track stocking, feeding and harvest.</li>';
+  $('plotList').innerHTML = state.plots.length ? state.plots.map(function (pl) {
+    return '<li><button class="row-card" type="button" data-open-plot="' + pl.id + '">' +
+      '<p class="row-title">' + esc(pl.name) + '</p>' +
+      '<p class="row-sub">' + esc(pl.crop) + (pl.area ? ' · ' + esc(pl.area) : '') + (pl.planted ? ' · Planted ' + fmtDate(pl.planted) : '') + '</p>' +
+      '<div class="row-meta">' + (pl.harvestBy ? '<span class="pill">Harvest by ' + fmtDate(pl.harvestBy) + '</span>' : '<span class="pill">Growing</span>') + '</div>' +
+      '</button></li>';
+  }).join('') : '<li class="empty-note">No crop plots yet. Add your first plot to track planting and harvest.</li>';
+}
+
+/* ---- stock ---- */
+function lowStockItems() {
+  return state.stock.filter(function (s) { return Number(s.lowAt || 0) > 0 && Number(s.qty) <= Number(s.lowAt); });
+}
+function renderStock() {
+  var low = lowStockItems();
+  var banner = $('lowStockBanner');
+  if (low.length) {
+    banner.hidden = false;
+    banner.textContent = 'Running low: ' + low.map(function (s) { return s.name + ' (' + s.qty + ' ' + s.unit + ')'; }).join(', ') + '.';
+  } else { banner.hidden = true; }
+  var cats = ['Feed', 'Seed', 'Medicine', 'Tools', 'Produce'];
+  var html = '';
+  cats.forEach(function (cat) {
+    var items = state.stock.filter(function (s) { return s.category === cat; });
+    if (!items.length) return;
+    html += '<li class="card" style="list-style:none"><p class="card-eyebrow">' + cat + '</p>';
+    items.forEach(function (s) {
+      var isLow = Number(s.lowAt || 0) > 0 && Number(s.qty) <= Number(s.lowAt);
+      html += '<div class="kv"><div><b>' + esc(s.name) + '</b>' +
+        (isLow ? ' <span class="low-badge">Low stock</span>' : '') +
+        '<br><span style="color:var(--muted);font-size:.9rem">' + esc(s.unit) + (s.price ? ' · Sells at ' + money(s.price) : '') + '</span></div>' +
+        '<span class="qty-stepper"><button type="button" data-stock-dec="' + s.id + '" aria-label="Use one">−</button>' +
+        '<span class="qty-val">' + Number(s.qty) + '</span>' +
+        '<button type="button" data-stock-inc="' + s.id + '" aria-label="Add one">+</button></span></div>' +
+        '<div style="display:flex;gap:8px;margin:4px 0 8px"><button class="btn btn-ghost btn-small" type="button" data-stock-edit="' + s.id + '">Edit</button>' +
+        (s.category === 'Produce' ? '<button class="btn btn-primary btn-small" type="button" data-stock-sell="' + s.id + '">Sell</button>' : '') +
+        '<button class="btn btn-ghost btn-small" type="button" data-stock-del="' + s.id + '">Delete</button></div>';
+    });
+    html += '</li>';
+  });
+  $('stockList').innerHTML = html || '<li class="empty-note">No stock yet. Add feed, seed, medicine, tools or produce.</li>';
+}
+
+/* ---- money ---- */
+function renderMoney() {
+  var t = moneyTotals();
+  $('mEarned').textContent = money(t.earned);
+  $('mSpent').textContent = money(t.spent);
+  $('mProfit').textContent = money(t.profit);
+  /* quick sale items: produce stock first, then other */
+  var sel = $('saleItem');
+  var current = sel.value;
+  sel.innerHTML = '';
+  state.stock.filter(function (s) { return s.category === 'Produce'; }).forEach(function (s) {
+    var o = document.createElement('option');
+    o.value = 'stock:' + s.id;
+    o.textContent = s.name + ' — ' + s.qty + ' ' + s.unit + ' on hand';
+    sel.appendChild(o);
+  });
+  var o2 = document.createElement('option');
+  o2.value = '__other';
+  o2.textContent = 'Other item…';
+  sel.appendChild(o2);
+  if (current) sel.value = current;
+  syncSalePrice();
+  /* cash book: newest first */
+  var entries = [];
+  state.sales.forEach(function (s) { entries.push({ d: s.date, kind: 'sale', label: 'Sold ' + s.qty + ' × ' + s.item, amount: Number(s.total) || 0 }); });
+  state.expenses.forEach(function (e) { entries.push({ d: e.date, kind: 'expense', label: e.item, amount: -Math.abs(Number(e.amount) || 0) }); });
+  entries.sort(function (a, b) { return (b.d || '').localeCompare(a.d || ''); });
+  $('cashList').innerHTML = entries.length ? entries.slice(0, 30).map(function (e) {
+    var cls = e.amount >= 0 ? 'green' : '';
+    return '<li><div style="display:flex;justify-content:space-between;gap:10px"><span>' + esc(e.label) + '<br><span style="color:var(--muted);font-size:.85rem">' + fmtDate(e.d) + '</span></span><strong class="' + cls + '">' + (e.amount >= 0 ? '+' : '−') + money(Math.abs(e.amount)) + '</strong></div></li>';
+  }).join('') : '<li class="empty-note">Nothing yet. Record a sale or an expense and it shows here.</li>';
+  $('invoiceList').innerHTML = state.invoices.length ? state.invoices.slice().reverse().map(function (inv) {
+    return '<li><button class="row-card" type="button" data-open-invoice="' + inv.id + '" style="border:0;padding:0">' +
+      '<div style="display:flex;justify-content:space-between;gap:10px"><span><strong>' + esc(inv.number) + '</strong> — ' + esc(inv.buyer) + '<br><span style="color:var(--muted);font-size:.85rem">' + fmtDate(inv.date) + '</span></span>' +
+      '<span style="text-align:right"><strong>' + money(inv.total) + '</strong><br>' + (inv.paid ? '<span class="pill">Paid</span>' : '<span class="pill pill-gold">Unpaid</span>') + '</span></div></button></li>';
+  }).join('') : '<li class="empty-note">No invoices yet. Create one for a buyer and share it from here.</li>';
+}
+function syncSalePrice() {
+  var v = $('saleItem').value;
+  var other = $('saleOther');
+  if (v === '__other') {
+    if (!other) {
+      other = document.createElement('input');
+      other.id = 'saleOther';
+      other.className = 'input';
+      other.type = 'text';
+      other.placeholder = 'Item name, e.g. Fresh tilapia';
+      $('saleItem').after(other);
+    }
+    other.hidden = false;
+    $('salePrice').value = '';
+  } else {
+    if (other) other.hidden = true;
+    var id = (v || '').replace('stock:', '');
+    var item = state.stock.find(function (s) { return s.id === id; });
+    if (item && item.price) $('salePrice').value = item.price;
+  }
+}
+function doSale(itemLabel, qty, price, stockId) {
+  qty = Number(qty) || 0;
+  price = Number(price) || 0;
+  if (qty <= 0 || price < 0) return false;
+  if (stockId) {
+    var item = state.stock.find(function (s) { return s.id === stockId; });
+    if (!item) return false;
+    if (Number(item.qty) < qty) { toast('Not enough ' + item.name + ' in stock.'); return false; }
+    item.qty = Number(item.qty) - qty;
+  }
+  state.sales.push({ id: uid(), date: todayStr(), item: itemLabel, qty: qty, price: price, total: qty * price });
+  save();
+  render();
+  toast('Sold ' + qty + ' × ' + itemLabel + ' for ' + money(qty * price) + '.');
+  return true;
+}
+
+/* ---- invoices ---- */
+function invoiceLinesHtml() {
+  return state._invLines.map(function (line, i) {
+    return '<div class="form-row" data-line="' + i + '">' +
+      '<div style="flex:2"><input class="input" data-f="desc" type="text" placeholder="Item" value="' + esc(line.desc) + '"></div>' +
+      '<div><input class="input" data-f="qty" type="number" min="0" step="any" placeholder="Qty" value="' + esc(line.qty) + '"></div>' +
+      '<div><input class="input" data-f="price" type="number" min="0" step="0.01" placeholder="Price" value="' + esc(line.price) + '"></div>' +
+      '</div>';
+  }).join('');
+}
+function invoiceTotal() {
+  var total = 0;
+  (state._invLines || []).forEach(function (l) { total += (Number(l.qty) || 0) * (Number(l.price) || 0); });
+  return total;
+}
+function renderInvoiceForm() {
+  if (!state._invLines || !state._invLines.length) state._invLines = [{ desc: '', qty: '', price: '' }];
+  $('invoiceLines').innerHTML = invoiceLinesHtml();
+  $('invoiceTotal').textContent = money(invoiceTotal());
+  document.querySelectorAll('#invoiceLines [data-line]').forEach(function (row) {
+    row.addEventListener('input', function () {
+      var i = Number(row.getAttribute('data-line'));
+      state._invLines[i] = {
+        desc: row.querySelector('[data-f="desc"]').value,
+        qty: row.querySelector('[data-f="qty"]').value,
+        price: row.querySelector('[data-f="price"]').value
+      };
+      $('invoiceTotal').textContent = money(invoiceTotal());
+    });
+  });
+}
+function invoiceDocHtml(inv) {
+  var logo = state.profile.logo || 'assets/kua-farmers-app-logo.png';
+  var rows = inv.items.map(function (it) {
+    return '<tr><td>' + esc(it.desc) + '</td><td>' + esc(it.qty) + '</td><td>' + money(it.price) + '</td><td>' + money(Number(it.qty) * Number(it.price)) + '</td></tr>';
+  }).join('');
+  return '<div class="inv-doc">' +
+    '<div class="inv-head"><div><h2>' + (inv.paid ? 'Receipt' : 'Invoice') + ' ' + esc(inv.number) + '</h2>' +
+    '<p><strong>' + esc(state.profile.farm) + '</strong><br>' + esc(state.profile.name) + '<br>' + esc(country().name) + '</p></div>' +
+    '<img src="' + esc(logo) + '" alt="Farm logo"></div>' +
+    '<p>Buyer: <strong>' + esc(inv.buyer) + '</strong><br>Date: ' + fmtDate(inv.date) + '</p>' +
+    (inv.paid ? '<p><span class="paid-stamp">PAID</span></p>' : '') +
+    '<table class="inv-table"><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr>' + rows +
+    '<tr class="inv-total-row"><td colspan="3">Total</td><td>' + money(inv.total) + '</td></tr></table>' +
+    '<p>Thank you for your business.</p></div>';
+}
+function openInvoiceView(id) {
+  var inv = state.invoices.find(function (x) { return x.id === id; });
+  if (!inv) return;
+  $('invoiceViewTitle').textContent = (inv.paid ? 'Receipt ' : 'Invoice ') + inv.number;
+  $('invoiceViewBody').innerHTML = invoiceDocHtml(inv) +
+    '<div class="btn-row"><button class="btn btn-primary" type="button" data-inv-share="' + inv.id + '">Share</button>' +
+    '<button class="btn btn-ghost" type="button" data-inv-download="' + inv.id + '">Download</button>' +
+    '<button class="btn btn-ghost" type="button" data-inv-print="' + inv.id + '">Print</button></div>' +
+    '<div class="btn-row"><button class="btn ' + (inv.paid ? 'btn-ghost' : 'btn-gold') + '" type="button" data-inv-paid="' + inv.id + '">' + (inv.paid ? 'Mark unpaid' : 'Mark paid') + '</button>' +
+    '<button class="btn btn-danger-ghost" type="button" data-inv-del="' + inv.id + '">Delete</button></div>';
+  openSheet('sheet-invoice-view');
+}
+function downloadFile(name, content, type) {
+  var blob = new Blob([content], { type: type || 'text/plain' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ---- profile ---- */
+function refreshAvatar() {
+  var av = $('hdrAvatar');
+  var logo = state.profile.logo;
+  if (logo) {
+    av.innerHTML = '<img src="' + esc(logo) + '" alt="">';
+  } else {
+    av.innerHTML = '<span id="hdrAvatarInitial">' + esc((state.profile.name || 'K').charAt(0).toUpperCase()) + '</span>';
+  }
+}
+function renderProfile() {
+  $('profileName').textContent = state.profile.name || '—';
+  $('profileFarm').textContent = state.profile.farm || '—';
+  $('profileMeta').textContent = country().name + ' · ' + country().currency;
+  $('profileLogo').src = state.profile.logo || 'assets/kua-farmers-app-logo.png';
+  $('profileTypes').textContent = typesDisplay();
+  if (state.plan === 'free') {
+    $('planName').textContent = 'Free plan';
+    $('planDesc').textContent = state.animals.length + ' of ' + FREE_ANIMAL_LIMIT + ' animals used.';
+    $('upgradeBtn').style.display = '';
+  } else {
+    $('planName').textContent = 'Pro plan';
+    $('planDesc').textContent = 'Unlimited animals, ponds and plots.';
+    $('upgradeBtn').style.display = 'none';
+  }
+}
+
+/* ---- detail sheets ---- */
+function qrDataUrl(text) {
+  try {
+    var qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    return qr.createDataURL(6, 8);
+  } catch (e) { return ''; }
+}
+function openAnimalDetail(id) {
+  var a = state.animals.find(function (x) { return x.id === id; });
+  if (!a) return;
+  $('animalDetailName').textContent = a.name;
+  var qr = qrDataUrl('https://kuafarmersapp.com/a/' + a.id);
+  var vacs = (a.vaccinations || []).map(function (v) {
+    return '<li><strong>' + esc(v.name || 'Vaccination') + '</strong> — ' + fmtDate(v.date) + (v.nextDue ? ' · Next due ' + fmtDate(v.nextDue) : '') + '</li>';
+  }).join('');
+  var heat = (a.heat || []).map(function (h) { return '<li>' + fmtDate(h.date) + ' — ' + esc(h.note || 'Heat noted') + '</li>'; }).join('');
+  var breed = (a.breeding || []).map(function (b) { return '<li>' + fmtDate(b.date) + ' — ' + esc(b.note || '') + '</li>'; }).join('');
+  var photos = (a.photos || []).map(function (p) { return '<img src="' + esc(p) + '" alt="Photo of ' + esc(a.name) + '">'; }).join('');
+  $('animalDetailBody').innerHTML =
+    '<div class="kv"><span>Type</span><b>' + esc(a.species) + ' · ' + esc(a.sex) + '</b></div>' +
+    (a.dob ? '<div class="kv"><span>Born or bought</span><b>' + fmtDate(a.dob) + '</b></div>' : '') +
+    (a.notes ? '<div class="kv"><span>Notes</span><b>' + esc(a.notes) + '</b></div>' : '') +
+    '<div class="qr-wrap">' + (qr ? '<img src="' + qr + '" alt="QR tag for ' + esc(a.name) + '">' : '') +
+    '<p class="qr-tag">Tag ' + esc(a.tag) + '</p><p class="fineprint">Scan this tag to open this animal’s record.</p></div>' +
+    '<p class="subhead">Vaccinations</p><ul class="timeline">' + (vacs || '<li class="empty-note">No vaccinations recorded yet.</li>') + '</ul>' +
+    '<div class="form-row"><div><input class="input" id="vacName" type="text" placeholder="Vaccine name"></div>' +
+    '<div><input class="input" id="vacDate" type="date" value="' + todayStr() + '"></div></div>' +
+    '<div class="form-row"><div><input class="input" id="vacNext" type="date" placeholder="Next due"></div>' +
+    '<div><button class="btn btn-ghost" type="button" id="vacAddBtn">Add vaccination</button></div></div>' +
+    '<p class="subhead">Heat and breeding</p><ul class="timeline">' + (heat || '') + (breed || '') + ((heat || breed) ? '' : '<li class="empty-note">Nothing recorded yet.</li>') + '</ul>' +
+    '<div class="form-row"><div><input class="input" id="hbDate" type="date" value="' + todayStr() + '"></div>' +
+    '<div><select class="input" id="hbKind"><option value="heat">Heat</option><option value="breeding">Breeding</option></select></div></div>' +
+    '<input class="input" id="hbNote" type="text" placeholder="Note, e.g. Crossed with the neighbour’s buck">' +
+    '<button class="btn btn-ghost" type="button" id="hbAddBtn">Add note</button>' +
+    '<p class="subhead">Photo records</p><div class="photo-grid">' + photos + '</div>' +
+    '<label class="btn btn-ghost" for="animalPhotoInput">Add a photo</label><input id="animalPhotoInput" type="file" accept="image/*" hidden>' +
+    '<div class="btn-row"><button class="btn btn-ghost" type="button" id="animalEditBtn">Edit</button>' +
+    '<button class="btn btn-danger-ghost" type="button" id="animalDelBtn">Delete animal</button></div>';
+  $('vacAddBtn').addEventListener('click', function () {
+    var nm = $('vacName').value.trim();
+    if (!nm) { toast('Enter the vaccine name first.'); return; }
+    a.vaccinations = a.vaccinations || [];
+    a.vaccinations.push({ date: $('vacDate').value || todayStr(), name: nm, nextDue: $('vacNext').value || '' });
+    save(); openAnimalDetail(id); render();
+    toast('Vaccination saved for ' + a.name + '.');
+  });
+  $('hbAddBtn').addEventListener('click', function () {
+    var kind = $('hbKind').value;
+    var note = $('hbNote').value.trim();
+    var rec = { date: $('hbDate').value || todayStr(), note: note };
+    if (kind === 'heat') { a.heat = a.heat || []; a.heat.push(rec); }
+    else { a.breeding = a.breeding || []; a.breeding.push(rec); }
+    save(); openAnimalDetail(id); render();
+    toast('Note saved for ' + a.name + '.');
+  });
+  $('animalPhotoInput').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    if ((a.photos || []).length >= 6) { toast('Six photos per animal is the limit.'); return; }
+    fileToDataUrl(f, 900, function (url) {
+      if (!url) { toast('That photo could not be read.'); return; }
+      a.photos = a.photos || [];
+      a.photos.push(url);
+      if (!save()) a.photos.pop();
+      openAnimalDetail(id); render();
+    });
+  });
+  $('animalEditBtn').addEventListener('click', function () {
+    closeSheets();
+    $('animalId').value = a.id;
+    $('animalName').value = a.name;
+    $('animalSpecies').value = a.species;
+    $('animalSex').value = a.sex;
+    $('animalDob').value = a.dob || '';
+    $('animalNotes').value = a.notes || '';
+    $('animalFormTitle').textContent = 'Edit animal';
+    openSheet('sheet-animal-form');
+  });
+  $('animalDelBtn').addEventListener('click', function () {
+    askConfirm('Delete ' + a.name + ' and its whole record?', function () {
+      state.animals = state.animals.filter(function (x) { return x.id !== a.id; });
+      save(); closeSheets(); render();
+      toast(a.name + ' deleted.');
+    });
+  });
+  openSheet('sheet-animal-detail');
+}
+function openPondDetail(id) {
+  var p = state.ponds.find(function (x) { return x.id === id; });
+  if (!p) return;
+  $('pondDetailName').textContent = p.name;
+  var feedLog = (p.feedLog || []).slice().reverse().map(function (f) {
+    return '<li>' + fmtDate(f.date) + ' — ' + esc(f.feed || 'Fed') + (f.amount ? ' · ' + esc(f.amount) : '') + '</li>';
+  }).join('');
+  $('pondDetailBody').innerHTML =
+    '<div class="kv"><span>Fish</span><b>' + (p.species === 'tilapia' ? 'Tilapia' : 'Catfish') + '</b></div>' +
+    '<div class="kv"><span>Stocked</span><b>' + Number(p.count || 0).toLocaleString('en-US') + (p.stocked ? ' · ' + fmtDate(p.stocked) : '') + '</b></div>' +
+    '<div class="kv"><span>Feeding</span><b>' + esc(p.feed || 'Not set') + '</b></div>' +
+    '<div class="kv"><span>Last fed</span><b>' + (p.lastFed ? fmtDate(p.lastFed) : 'Not yet') + '</b></div>' +
+    (p.harvestBy ? '<div class="kv"><span>Harvest by</span><b>' + fmtDate(p.harvestBy) + '</b></div>' : '') +
+    (p.notes ? '<div class="kv"><span>Notes</span><b>' + esc(p.notes) + '</b></div>' : '') +
+    '<div class="btn-row"><button class="btn btn-primary" type="button" id="pondFedBtn">Mark fed today</button>' +
+    '<button class="btn btn-ghost" type="button" id="pondEditBtn">Edit</button>' +
+    '<button class="btn btn-danger-ghost" type="button" id="pondDelBtn">Delete pond</button></div>' +
+    '<p class="subhead">Feeding log</p><ul class="timeline">' + (feedLog || '<li class="empty-note">No feedings logged yet.</li>') + '</ul>' +
+    '<div class="form-row"><div><input class="input" id="feedDate" type="date" value="' + todayStr() + '"></div>' +
+    '<div><input class="input" id="feedAmount" type="text" placeholder="Amount, e.g. 5 kg"></div></div>' +
+    '<input class="input" id="feedType" type="text" placeholder="Feed, e.g. Floating pellets">' +
+    '<button class="btn btn-ghost" type="button" id="feedAddBtn">Log feeding</button>';
+  $('pondFedBtn').addEventListener('click', function () {
+    p.lastFed = todayStr();
+    p.feedLog = p.feedLog || [];
+    p.feedLog.push({ date: todayStr(), feed: p.feed || 'Fed', amount: '' });
+    save(); openPondDetail(id); render();
+    toast(p.name + ' marked fed today.');
+  });
+  $('feedAddBtn').addEventListener('click', function () {
+    p.feedLog = p.feedLog || [];
+    p.feedLog.push({ date: $('feedDate').value || todayStr(), feed: $('feedType').value.trim() || 'Fed', amount: $('feedAmount').value.trim() });
+    p.lastFed = $('feedDate').value || todayStr();
+    save(); openPondDetail(id); render();
+    toast('Feeding logged for ' + p.name + '.');
+  });
+  $('pondEditBtn').addEventListener('click', function () {
+    closeSheets();
+    $('pondId').value = p.id;
+    $('pondName').value = p.name;
+    $('pondSpecies').value = p.species;
+    $('pondCount').value = p.count || '';
+    $('pondStocked').value = p.stocked || '';
+    $('pondFeed').value = p.feed || '';
+    $('pondHarvest').value = p.harvestBy || '';
+    $('pondNotes').value = p.notes || '';
+    $('pondFormTitle').textContent = 'Edit pond';
+    openSheet('sheet-pond-form');
+  });
+  $('pondDelBtn').addEventListener('click', function () {
+    askConfirm('Delete ' + p.name + ' and its whole record?', function () {
+      state.ponds = state.ponds.filter(function (x) { return x.id !== p.id; });
+      save(); closeSheets(); render();
+      toast(p.name + ' deleted.');
+    });
+  });
+  openSheet('sheet-pond-detail');
+}
+function openPlotDetail(id) {
+  var pl = state.plots.find(function (x) { return x.id === id; });
+  if (!pl) return;
+  $('plotDetailName').textContent = pl.name;
+  var notes = (pl.notes || []).slice().reverse().map(function (n) {
+    return '<li>' + fmtDate(n.date) + ' — ' + esc(n.text) + '</li>';
+  }).join('');
+  $('plotDetailBody').innerHTML =
+    '<div class="kv"><span>Crop</span><b>' + esc(pl.crop) + '</b></div>' +
+    (pl.area ? '<div class="kv"><span>Area</span><b>' + esc(pl.area) + '</b></div>' : '') +
+    (pl.planted ? '<div class="kv"><span>Planted</span><b>' + fmtDate(pl.planted) + '</b></div>' : '') +
+    (pl.harvestBy ? '<div class="kv"><span>Harvest by</span><b>' + fmtDate(pl.harvestBy) + '</b></div>' : '') +
+    '<p class="subhead">Notes</p><ul class="timeline">' + (notes || '<li class="empty-note">No notes yet.</li>') + '</ul>' +
+    '<div class="form-row"><div><input class="input" id="plotNoteDate" type="date" value="' + todayStr() + '"></div>' +
+    '<div><input class="input" id="plotNoteText" type="text" placeholder="Note, e.g. Weeded the rows"></div></div>' +
+    '<button class="btn btn-ghost" type="button" id="plotNoteAddBtn">Add note</button>' +
+    '<div class="btn-row"><button class="btn btn-ghost" type="button" id="plotEditBtn">Edit</button>' +
+    '<button class="btn btn-danger-ghost" type="button" id="plotDelBtn">Delete plot</button></div>';
+  $('plotNoteAddBtn').addEventListener('click', function () {
+    var text = $('plotNoteText').value.trim();
+    if (!text) { toast('Write the note first.'); return; }
+    pl.notes = pl.notes || [];
+    pl.notes.push({ date: $('plotNoteDate').value || todayStr(), text: text });
+    save(); openPlotDetail(id); render();
+    toast('Note saved for ' + pl.name + '.');
+  });
+  $('plotEditBtn').addEventListener('click', function () {
+    closeSheets();
+    $('plotId').value = pl.id;
+    $('plotName').value = pl.name;
+    $('plotCrop').value = pl.crop;
+    $('plotArea').value = pl.area || '';
+    $('plotPlanted').value = pl.planted || '';
+    $('plotHarvest').value = pl.harvestBy || '';
+    $('plotNotes').value = pl.notes && pl.notes.length ? pl.notes[pl.notes.length - 1].text : '';
+    $('plotFormTitle').textContent = 'Edit crop plot';
+    openSheet('sheet-plot-form');
+  });
+  $('plotDelBtn').addEventListener('click', function () {
+    askConfirm('Delete ' + pl.name + ' and its whole record?', function () {
+      state.plots = state.plots.filter(function (x) { return x.id !== pl.id; });
+      save(); closeSheets(); render();
+      toast(pl.name + ' deleted.');
+    });
+  });
+  openSheet('sheet-plot-detail');
+}
+
+/* ---- render all ---- */
+function render() {
+  $('hdrFarmName').textContent = state.profile.farm || 'My farm';
+  refreshAvatar();
+  renderHome();
+  renderRecords();
+  renderStock();
+  renderMoney();
+  renderProfile();
+}
+
+/* ---- forms and actions ---- */
+function wireForms() {
+  $('animalForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('animalError');
+    var name = $('animalName').value.trim();
+    if (!name) { err.textContent = 'Please name the animal.'; err.hidden = false; return; }
+    var id = $('animalId').value;
+    if (!id && state.plan === 'free' && state.animals.length >= FREE_ANIMAL_LIMIT) {
+      err.hidden = true;
+      closeSheets();
+      openSheet('sheet-upgrade');
+      toast('Free plan holds ' + FREE_ANIMAL_LIMIT + ' animals. Upgrade for unlimited.');
+      return;
+    }
+    err.hidden = true;
+    var data = {
+      name: name,
+      species: $('animalSpecies').value,
+      sex: $('animalSex').value,
+      dob: $('animalDob').value || '',
+      notes: $('animalNotes').value.trim()
+    };
+    if (id) {
+      var a = state.animals.find(function (x) { return x.id === id; });
+      if (a) Object.assign(a, data);
+      toast(name + ' updated.');
+    } else {
+      state.animals.push(Object.assign({
+        id: uid(), tag: 'KUA-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
+        vaccinations: [], heat: [], breeding: [], photos: [], createdAt: todayStr()
+      }, data));
+      toast(name + ' added — its QR tag is ready.');
+    }
+    save(); closeSheets(); render();
+  });
+  $('pondForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('pondError');
+    var name = $('pondName').value.trim();
+    if (!name) { err.textContent = 'Please name the pond.'; err.hidden = false; return; }
+    err.hidden = true;
+    var id = $('pondId').value;
+    var data = {
+      name: name, species: $('pondSpecies').value,
+      count: Number($('pondCount').value) || 0,
+      stocked: $('pondStocked').value || '',
+      feed: $('pondFeed').value.trim(),
+      harvestBy: $('pondHarvest').value || '',
+      notes: $('pondNotes').value.trim()
+    };
+    if (id) {
+      var p = state.ponds.find(function (x) { return x.id === id; });
+      if (p) Object.assign(p, data);
+      toast(name + ' updated.');
+    } else {
+      state.ponds.push(Object.assign({ id: uid(), lastFed: '', feedLog: [], createdAt: todayStr() }, data));
+      toast(name + ' added.');
+    }
+    save(); closeSheets(); render();
+  });
+  $('plotForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('plotError');
+    var name = $('plotName').value.trim();
+    var crop = $('plotCrop').value.trim();
+    if (!name) { err.textContent = 'Please name the plot.'; err.hidden = false; return; }
+    if (!crop) { err.textContent = 'Please enter the crop.'; err.hidden = false; return; }
+    err.hidden = true;
+    var id = $('plotId').value;
+    var data = {
+      name: name, crop: crop, area: $('plotArea').value.trim(),
+      planted: $('plotPlanted').value || '', harvestBy: $('plotHarvest').value || ''
+    };
+    var noteText = $('plotNotes').value.trim();
+    if (id) {
+      var pl = state.plots.find(function (x) { return x.id === id; });
+      if (pl) { Object.assign(pl, data); if (noteText) { pl.notes = pl.notes || []; pl.notes.push({ date: todayStr(), text: noteText }); } }
+      toast(name + ' updated.');
+    } else {
+      state.plots.push(Object.assign({ id: uid(), notes: noteText ? [{ date: todayStr(), text: noteText }] : [], createdAt: todayStr() }, data));
+      toast(name + ' added.');
+    }
+    save(); closeSheets(); render();
+  });
+  $('stockForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('stockError');
+    var name = $('stockName').value.trim();
+    var qty = Number($('stockQty').value);
+    if (!name) { err.textContent = 'Please name the item.'; err.hidden = false; return; }
+    if (!($('stockUnit').value.trim())) { err.textContent = 'Please enter the unit (kg, bags, litres…).'; err.hidden = false; return; }
+    if (isNaN(qty) || qty < 0) { err.textContent = 'Please enter a quantity of 0 or more.'; err.hidden = false; return; }
+    err.hidden = true;
+    var id = $('stockId').value;
+    var data = {
+      name: name, category: $('stockCategory').value, unit: $('stockUnit').value.trim(),
+      qty: qty, lowAt: Number($('stockLow').value) || 0,
+      price: Number($('stockPrice').value) || 0
+    };
+    if (id) {
+      var s = state.stock.find(function (x) { return x.id === id; });
+      if (s) Object.assign(s, data);
+      toast(name + ' updated.');
+    } else {
+      state.stock.push(Object.assign({ id: uid(), createdAt: todayStr() }, data));
+      toast(name + ' added to stock.');
+    }
+    save(); closeSheets(); render();
+  });
+  $('expenseForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('expenseError');
+    var item = $('expenseItem').value.trim();
+    var amount = Number($('expenseAmount').value);
+    if (!item) { err.textContent = 'Please say what you paid for.'; err.hidden = false; return; }
+    if (isNaN(amount) || amount <= 0) { err.textContent = 'Please enter an amount above zero.'; err.hidden = false; return; }
+    err.hidden = true;
+    state.expenses.push({ id: uid(), date: todayStr(), item: item, amount: amount });
+    save(); closeSheets(); render();
+    toast('Expense saved: ' + money(amount) + '.');
+  });
+  $('saleForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('saleError');
+    var v = $('saleItem').value;
+    var qty = Number($('saleQty').value);
+    var price = Number($('salePrice').value);
+    if (isNaN(qty) || qty <= 0) { err.textContent = 'Please enter a quantity of 1 or more.'; err.hidden = false; return; }
+    if (isNaN(price) || price < 0) { err.textContent = 'Please enter a price of 0 or more.'; err.hidden = false; return; }
+    err.hidden = true;
+    var ok;
+    if (v === '__other') {
+      var label = ($('saleOther') && $('saleOther').value || '').trim();
+      if (!label) { err.textContent = 'Please name the item you sold.'; err.hidden = false; return; }
+      ok = doSale(label, qty, price, null);
+    } else {
+      var id = v.replace('stock:', '');
+      var item = state.stock.find(function (s) { return s.id === id; });
+      if (!item) { err.textContent = 'Pick an item first.'; err.hidden = false; return; }
+      ok = doSale(item.name, qty, price, id);
+    }
+    if (ok) {
+      $('saleQty').value = 1;
+      $('salePrice').value = '';
+      showTab('money');
+    }
+  });
+  $('saleItem').addEventListener('change', syncSalePrice);
+  $('invoiceAddLine').addEventListener('click', function () {
+    state._invLines.push({ desc: '', qty: '', price: '' });
+    renderInvoiceForm();
+  });
+  $('invoiceForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('invoiceError');
+    var buyer = $('invoiceBuyer').value.trim();
+    var items = (state._invLines || []).filter(function (l) { return (l.desc || '').trim() !== ''; })
+      .map(function (l) { return { desc: l.desc.trim(), qty: Number(l.qty) || 0, price: Number(l.price) || 0 }; });
+    if (!buyer) { err.textContent = 'Please enter the buyer.'; err.hidden = false; return; }
+    if (!items.length) { err.textContent = 'Add at least one line to the invoice.'; err.hidden = false; return; }
+    err.hidden = true;
+    state.invoiceSeq += 1;
+    var total = 0;
+    items.forEach(function (it) { total += it.qty * it.price; });
+    var inv = {
+      id: uid(), number: 'INV-' + String(state.invoiceSeq).padStart(4, '0'),
+      date: todayStr(), buyer: buyer, items: items, total: total, paid: false
+    };
+    state.invoices.push(inv);
+    state._invLines = [{ desc: '', qty: '', price: '' }];
+    save(); closeSheets(); render();
+    openInvoiceView(inv.id);
+    toast('Invoice ' + inv.number + ' saved.');
+  });
+  $('reminderForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('reminderError');
+    var text = $('reminderText').value.trim();
+    var due = $('reminderDue').value;
+    if (!text) { err.textContent = 'Please write the reminder.'; err.hidden = false; return; }
+    if (!due) { err.textContent = 'Please pick a due date.'; err.hidden = false; return; }
+    err.hidden = true;
+    state.reminders.push({ id: uid(), text: text, due: due, done: false });
+    save(); closeSheets(); render();
+    toast('Reminder saved.');
+  });
+  $('profileEditForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('peError');
+    var name = $('peName').value.trim();
+    var farm = $('peFarm').value.trim();
+    var ccode = $('peCountry').value;
+    if (!name) { err.textContent = 'Please enter your name.'; err.hidden = false; return; }
+    if (!farm) { err.textContent = 'Please enter your farm name.'; err.hidden = false; return; }
+    if (!ccode) { err.textContent = 'Please choose your country.'; err.hidden = false; return; }
+    err.hidden = true;
+    state.profile.name = name;
+    state.profile.farm = farm;
+    state.profile.country = ccode;
+    if (window._peLogoData) state.profile.logo = window._peLogoData;
+    save(); closeSheets(); render();
+    toast('Profile saved.');
+  });
+}
+
+/* ---- global click delegation for dynamic buttons ---- */
+function wireClicks() {
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-close]');
+    if (t) { closeSheets(); return; }
+    var el = e.target.closest('[data-open-animal],[data-open-pond],[data-open-plot],[data-open-invoice],[data-stock-inc],[data-stock-dec],[data-stock-edit],[data-stock-del],[data-stock-sell],[data-done-reminder],[data-inv-share],[data-inv-download],[data-inv-print],[data-inv-paid],[data-inv-del]');
+    if (!el) return;
+    var id;
+    if (el.hasAttribute('data-open-animal')) { openAnimalDetail(el.getAttribute('data-open-animal')); return; }
+    if (el.hasAttribute('data-open-pond')) { openPondDetail(el.getAttribute('data-open-pond')); return; }
+    if (el.hasAttribute('data-open-plot')) { openPlotDetail(el.getAttribute('data-open-plot')); return; }
+    if (el.hasAttribute('data-open-invoice')) { openInvoiceView(el.getAttribute('data-open-invoice')); return; }
+    if (el.hasAttribute('data-stock-inc') || el.hasAttribute('data-stock-dec')) {
+      id = el.getAttribute('data-stock-inc') || el.getAttribute('data-stock-dec');
+      var s = state.stock.find(function (x) { return x.id === id; });
+      if (s) {
+        s.qty = Math.max(0, Number(s.qty) + (el.hasAttribute('data-stock-inc') ? 1 : -1));
+        save(); render();
+      }
+      return;
+    }
+    if (el.hasAttribute('data-stock-edit')) {
+      id = el.getAttribute('data-stock-edit');
+      var se = state.stock.find(function (x) { return x.id === id; });
+      if (!se) return;
+      $('stockId').value = se.id;
+      $('stockName').value = se.name;
+      $('stockCategory').value = se.category;
+      $('stockUnit').value = se.unit;
+      $('stockQty').value = se.qty;
+      $('stockLow').value = se.lowAt || '';
+      $('stockPrice').value = se.price || '';
+      $('stockFormTitle').textContent = 'Edit stock item';
+      openSheet('sheet-stock-form');
+      return;
+    }
+    if (el.hasAttribute('data-stock-del')) {
+      id = el.getAttribute('data-stock-del');
+      var sd = state.stock.find(function (x) { return x.id === id; });
+      if (!sd) return;
+      askConfirm('Delete ' + sd.name + ' from stock?', function () {
+        state.stock = state.stock.filter(function (x) { return x.id !== id; });
+        save(); render();
+        toast(sd.name + ' deleted.');
+      });
+      return;
+    }
+    if (el.hasAttribute('data-stock-sell')) {
+      id = el.getAttribute('data-stock-sell');
+      showTab('money');
+      var sel = $('saleItem');
+      sel.value = 'stock:' + id;
+      syncSalePrice();
+      $('saleQty').focus();
+      toast('Enter the quantity and price, then tap Sell now.');
+      return;
+    }
+    if (el.hasAttribute('data-done-reminder')) {
+      id = el.getAttribute('data-done-reminder');
+      var r = state.reminders.find(function (x) { return x.id === id; });
+      if (r) { r.done = true; save(); render(); }
+      return;
+    }
+    if (el.hasAttribute('data-inv-share') || el.hasAttribute('data-inv-download') || el.hasAttribute('data-inv-print') || el.hasAttribute('data-inv-paid') || el.hasAttribute('data-inv-del')) {
+      id = el.getAttribute('data-inv-share') || el.getAttribute('data-inv-download') || el.getAttribute('data-inv-print') || el.getAttribute('data-inv-paid') || el.getAttribute('data-inv-del');
+      var inv = state.invoices.find(function (x) { return x.id === id; });
+      if (!inv) return;
+      if (el.hasAttribute('data-inv-share')) {
+        var text = (inv.paid ? 'Receipt ' : 'Invoice ') + inv.number + ' — ' + inv.buyer + ' — ' + money(inv.total) + ' (' + state.profile.farm + ')';
+        if (navigator.share) {
+          navigator.share({ title: (inv.paid ? 'Receipt ' : 'Invoice ') + inv.number, text: text }).catch(function () {});
+        } else {
+          toast('Sharing is not available here — use Download instead.');
+        }
+        return;
+      }
+      if (el.hasAttribute('data-inv-download')) {
+        var doc = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + esc(inv.number) + '</title><style>body{font-family:Arial,sans-serif;max-width:640px;margin:24px auto;padding:0 16px;color:#14201a}h2{color:#092b1d}.inv-table{width:100%;border-collapse:collapse;margin:12px 0}.inv-table th,.inv-table td{border-bottom:1px solid #ddd;padding:8px 4px;text-align:left}</style></head><body>' + invoiceDocHtml(inv) + '</body></html>';
+        downloadFile(inv.number + '.html', doc, 'text/html');
+        toast('Invoice downloaded.');
+        return;
+      }
+      if (el.hasAttribute('data-inv-print')) {
+        var pa = $('printArea');
+        pa.innerHTML = invoiceDocHtml(inv);
+        pa.hidden = false;
+        window.print();
+        setTimeout(function () { pa.hidden = true; pa.innerHTML = ''; }, 500);
+        return;
+      }
+      if (el.hasAttribute('data-inv-paid')) {
+        inv.paid = !inv.paid;
+        save(); render(); openInvoiceView(id);
+        toast(inv.paid ? inv.number + ' marked paid.' : inv.number + ' marked unpaid.');
+        return;
+      }
+      if (el.hasAttribute('data-inv-del')) {
+        askConfirm('Delete invoice ' + inv.number + '?', function () {
+          state.invoices = state.invoices.filter(function (x) { return x.id !== id; });
+          save(); closeSheets(); render();
+          toast(inv.number + ' deleted.');
+        });
+        return;
+      }
+    }
+  });
+  $('sheetBackdrop').addEventListener('click', closeSheets);
+  $('confirmYes').addEventListener('click', function () {
+    var cb = confirmCb;
+    confirmCb = null;
+    closeSheets();
+    if (cb) cb();
+  });
+}
+
+/* ---- static buttons ---- */
+function wireButtons() {
+  document.querySelectorAll('.tab').forEach(function (b) {
+    b.addEventListener('click', function () { showTab(b.getAttribute('data-tab')); });
+  });
+  document.querySelectorAll('.seg-btn').forEach(function (b) {
+    b.addEventListener('click', function () { showRec(b.getAttribute('data-rec')); });
+  });
+  $('hdrAvatar').addEventListener('click', function () { showTab('profile'); });
+  $('addReminderBtn').addEventListener('click', function () {
+    $('reminderText').value = '';
+    $('reminderDue').value = todayStr();
+    openSheet('sheet-reminder-form');
+  });
+  $('addAnimalBtn').addEventListener('click', function () {
+    if (state.plan === 'free' && state.animals.length >= FREE_ANIMAL_LIMIT) {
+      openSheet('sheet-upgrade');
+      toast('Free plan holds ' + FREE_ANIMAL_LIMIT + ' animals. Upgrade for unlimited.');
+      return;
+    }
+    $('animalForm').reset();
+    $('animalId').value = '';
+    $('animalFormTitle').textContent = 'Add animal';
+    openSheet('sheet-animal-form');
+  });
+  $('addPondBtn').addEventListener('click', function () {
+    $('pondForm').reset();
+    $('pondId').value = '';
+    $('pondFormTitle').textContent = 'Add pond';
+    openSheet('sheet-pond-form');
+  });
+  $('addPlotBtn').addEventListener('click', function () {
+    $('plotForm').reset();
+    $('plotId').value = '';
+    $('plotFormTitle').textContent = 'Add crop plot';
+    openSheet('sheet-plot-form');
+  });
+  $('addStockBtn').addEventListener('click', function () {
+    $('stockForm').reset();
+    $('stockId').value = '';
+    $('stockFormTitle').textContent = 'Add stock item';
+    openSheet('sheet-stock-form');
+  });
+  $('addExpenseBtn').addEventListener('click', function () {
+    $('expenseForm').reset();
+    openSheet('sheet-expense-form');
+  });
+  $('addInvoiceBtn').addEventListener('click', function () {
+    $('invoiceForm').reset();
+    state._invLines = [{ desc: '', qty: '', price: '' }];
+    renderInvoiceForm();
+    openSheet('sheet-invoice-form');
+  });
+  $('editProfileBtn').addEventListener('click', function () {
+    $('peName').value = state.profile.name;
+    $('peFarm').value = state.profile.farm;
+    fillCountrySelect($('peCountry'), state.profile.country);
+    $('peLogoPreview').src = state.profile.logo || 'assets/kua-farmers-app-logo.png';
+    window._peLogoData = '';
+    openSheet('sheet-profile-edit');
+  });
+  $('peLogoInput').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    fileToDataUrl(f, 512, function (url) {
+      if (!url) { toast('That image could not be read.'); return; }
+      window._peLogoData = url;
+      $('peLogoPreview').src = url;
+    });
+  });
+  var typesEdit = {};
+  function typesRefresh() {
+    document.querySelectorAll('#typesGrid .type-card').forEach(function (card) {
+      var t = card.getAttribute('data-type');
+      var on = t === 'mixed' ? (typesEdit.crop && typesEdit.livestock && typesEdit.fish) : !!typesEdit[t];
+      card.classList.toggle('selected', !!on);
+    });
+  }
+  document.querySelectorAll('#typesGrid .type-card').forEach(function (card) {
+    card.addEventListener('click', function () {
+      var t = card.getAttribute('data-type');
+      if (t === 'mixed') {
+        var all = typesEdit.crop && typesEdit.livestock && typesEdit.fish;
+        typesEdit = all ? {} : { crop: true, livestock: true, fish: true };
+      } else {
+        typesEdit[t] = !typesEdit[t];
+      }
+      typesRefresh();
+    });
+  });
+  $('editTypesBtn').addEventListener('click', function () {
+    typesEdit = {};
+    state.types.forEach(function (t) { typesEdit[t] = true; });
+    typesRefresh();
+    openSheet('sheet-types');
+  });
+  $('typesSaveBtn').addEventListener('click', function () {
+    var list = ['crop', 'livestock', 'fish'].filter(function (t) { return typesEdit[t]; });
+    if (!list.length) { toast('Pick at least one kind of farming.'); return; }
+    state.types = list;
+    save(); closeSheets(); render();
+    toast('Farming types saved.');
+  });
+  $('upgradeBtn').addEventListener('click', function () { openSheet('sheet-upgrade'); });
+  $('upgradeSoonBtn').addEventListener('click', function () {
+    state.upgradeNotified = true;
+    save(); closeSheets();
+    toast('Noted — we will let you know when payments open.');
+  });
+  $('installGuideBtn').addEventListener('click', function () { openSheet('sheet-install-guide'); });
+  $('exportBtn').addEventListener('click', function () {
+    downloadFile('kua-farmers-backup-' + todayStr() + '.json', JSON.stringify(state, null, 2), 'application/json');
+    toast('Backup downloaded.');
+  });
+  $('importBtn').addEventListener('click', function () { $('importInput').click(); });
+  $('importInput').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(reader.result);
+        if (!data || data.v !== 1 || !data.profile) throw new Error('bad file');
+        state = data;
+        save();
+        closeSheets();
+        if (state.onboarded) { enterApp(); } else { location.reload(); }
+        toast('Backup restored.');
+      } catch (err) {
+        toast('That file is not a Kua backup.');
+      }
+    };
+    reader.readAsText(f);
+    this.value = '';
+  });
+  $('resetBtn').addEventListener('click', function () {
+    askConfirm('Erase ALL your data — profile, animals, ponds, stock, cash book and invoices? This cannot be undone.', function () {
+      try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+      state = blankState();
+      location.reload();
+    });
+  });
+}
+
+/* ---- install (same pattern as the Journal and Bible apps) ---- */
+var deferredInstallPrompt = null;
+function initInstall() {
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    $('installBtn').hidden = false;
+  });
+  window.addEventListener('appinstalled', function () {
+    deferredInstallPrompt = null;
+    $('installBtn').hidden = true;
+    toast('Kua is installed on your home screen.');
+  });
+  $('installBtn').addEventListener('click', function () {
+    if (!deferredInstallPrompt) { openSheet('sheet-install-guide'); return; }
+    deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice.then(function () { deferredInstallPrompt = null; });
+  });
+  if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
+    $('installBtn').hidden = true;
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+}
+
+/* ---- init ---- */
+function init() {
+  load();
+  initOnboarding();
+  wireForms();
+  wireClicks();
+  wireButtons();
+  initInstall();
+  if (state.onboarded) {
+    enterApp();
+  } else {
+    $('onboarding').hidden = false;
+  }
+  window.__kua = {
+    get state() { return state; },
+    get installed() { return !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches); },
+    get installAvailable() { return !!deferredInstallPrompt; },
+    version: '1.0.0'
+  };
+}
+init();
