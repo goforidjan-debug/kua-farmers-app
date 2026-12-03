@@ -1,11 +1,14 @@
 /* Kua Farmers App — real app logic (v1.0.0).
    Offline-first: all farm data lives on this device in localStorage.
-   No account, no server, no payments connected yet. */
+   No account, no server. Payments: PayPal Subscriptions (Kua Farmers App plan). */
 'use strict';
 
 var STORE_KEY = 'kua-farmers-app-v1';
 var FREE_ANIMAL_LIMIT = 15;
 var PRO_PRICE = '$2.99 / month';
+var PAYPAL_CLIENT_ID = 'AeG62OZurGcvcyqpjXGcX4orrxnjFzcV7oMW4X2vGhB3SODfaSseGv739J9aJMLKps6yY5-yfz73BKbf';
+var PAYPAL_PLAN_ID = 'P-2Y923127109934506NMIVIOQ';
+var PAYPAL_BUTTON_ID = 'paypal-button-container-P-2Y923127109934506NMIVIOQ';
 
 /* ---- countries: alphabetical, no country first. Choosing sets currency. ---- */
 var COUNTRIES = [
@@ -58,6 +61,7 @@ function blankState() {
     sales: [], expenses: [], invoices: [],
     reminders: [],
     plan: 'free',
+    subscriptionId: '',
     upgradeNotified: false,
     invoiceSeq: 0
   };
@@ -148,6 +152,7 @@ function openSheet(id) {
   $(id).hidden = false;
   $('sheetBackdrop').hidden = false;
   document.body.style.overflow = 'hidden';
+  if (id === 'sheet-upgrade') renderPayPalButton();
 }
 function closeSheets() {
   if (openSheetId) { $(openSheetId).hidden = true; openSheetId = null; }
@@ -608,6 +613,56 @@ function renderProfile() {
     $('planDesc').textContent = 'Unlimited animals, ponds and plots.';
     $('upgradeBtn').style.display = 'none';
   }
+}
+
+/* ---- PayPal Subscriptions: Kua Farmers App plan, $2.99 / month.
+   The SDK loads only when the upgrade sheet opens, so the app stays
+   fully offline until the farmer chooses to pay. On approval the plan
+   flips to Pro on this device and unlocks unlimited animals. */
+var paypalSdkPromise = null;
+function loadPayPalSdk() {
+  if (window.paypal) return Promise.resolve(true);
+  if (!paypalSdkPromise) {
+    paypalSdkPromise = new Promise(function (resolve) {
+      var s = document.createElement('script');
+      s.src = 'https://www.paypal.com/sdk/js?client-id=' + PAYPAL_CLIENT_ID + '&vault=true&intent=subscription';
+      s.onload = function () { resolve(!!window.paypal); };
+      s.onerror = function () { paypalSdkPromise = null; resolve(false); };
+      document.head.appendChild(s);
+      setTimeout(function () { resolve(!!window.paypal); }, 15000);
+    });
+  }
+  return paypalSdkPromise;
+}
+var paypalRendered = false;
+function renderPayPalButton() {
+  if (state.plan !== 'free' || paypalRendered) return;
+  var box = $(PAYPAL_BUTTON_ID);
+  if (!box) return;
+  loadPayPalSdk().then(function (ok) {
+    if (!ok || !window.paypal) {
+      $('paypalFallback').hidden = false;
+      return;
+    }
+    paypalRendered = true;
+    window.paypal.Buttons({
+      style: { shape: 'rect', color: 'gold', layout: 'vertical', label: 'subscribe' },
+      createSubscription: function (data, actions) {
+        return actions.subscription.create({ plan_id: PAYPAL_PLAN_ID });
+      },
+      onApprove: function (data) {
+        state.plan = 'pro';
+        state.subscriptionId = data.subscriptionID || '';
+        save(); render(); closeSheets();
+        toast('Welcome to Pro — unlimited animals for your farm.');
+      },
+      onCancel: function () { toast('No charge made — your free plan is still active.'); },
+      onError: function () {
+        $('paypalFallback').hidden = false;
+        toast('PayPal had a problem — please try again.');
+      }
+    }).render('#' + PAYPAL_BUTTON_ID);
+  });
 }
 
 /* ---- detail sheets ---- */
@@ -1241,11 +1296,6 @@ function wireButtons() {
     toast('Farming types saved.');
   });
   $('upgradeBtn').addEventListener('click', function () { openSheet('sheet-upgrade'); });
-  $('upgradeSoonBtn').addEventListener('click', function () {
-    state.upgradeNotified = true;
-    save(); closeSheets();
-    toast('Noted — we will let you know when payments open.');
-  });
   $('installGuideBtn').addEventListener('click', function () { openSheet('sheet-install-guide'); });
   $('exportBtn').addEventListener('click', function () {
     downloadFile('kua-farmers-backup-' + todayStr() + '.json', JSON.stringify(state, null, 2), 'application/json');
