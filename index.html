@@ -113,6 +113,7 @@
         <p class="fineprint">Your records stay on your phone. No account needed.</p>
         <p class="fineprint ob-free">Free for up to 15 animals. No card needed. Works without internet.</p>
         <div class="ob-feats"><div>One-tap sale<span>Sell produce and the cash book &amp; stock update themselves</span></div><div>QR tag per animal<span>Vaccinations, heat and breeding in one scan</span></div><div>Invoices with your logo<span>Look like a real business, every sale</span></div><div>Prices &amp; weather daily<span>Maize, catfish and tilapia on your home screen</span></div></div>
+        <p class="fineprint ob-policies center">By starting, you agree to our <a href="privacy.html">Privacy Policy</a> and <a href="terms.html">Terms of Service</a>.</p>
       </form>
     </div>
   </section>
@@ -193,6 +194,7 @@
           <button class="seg-btn" data-rec="ponds" role="tab" type="button">Fish ponds</button>
           <button class="seg-btn" data-rec="crops" role="tab" type="button">Crops</button>
         </div>
+        <button class="btn btn-gold btn-block" id="scanQrBtn" type="button">Scan QR tag</button>
 
         <div id="rec-animals" class="rec-pane">
           <p class="plan-note" id="animalPlanNote"></p>
@@ -253,9 +255,9 @@
           <div>
             <p class="profile-name" id="profileName">—</p>
             <p class="profile-meta" id="profileMeta">—</p>
-            <p class="profile-types-chip" id="profileTypes">—</p>
           </div>
           <button class="btn btn-ghost btn-small" id="editProfileBtn" type="button">Edit</button>
+          <p class="profile-types-chip" id="profileTypes">—</p>
         </div>
 
         <div class="card">
@@ -264,7 +266,7 @@
             <button class="settings-row" type="button" id="settingsLogoBtn"><span class="settings-text"><strong>Farm logo &amp; photo</strong><span class="settings-sub">Shows on your profile and every invoice</span></span></button>
             <button class="settings-row" type="button" id="settingsCountryBtn"><span class="settings-text"><strong>Country &amp; currency</strong><span class="settings-sub" id="settingsCountrySub">—</span></span></button>
             <button class="settings-row" type="button" id="settingsTypesBtn"><span class="settings-text"><strong>My farming types</strong><span class="settings-sub" id="settingsTypesSub">—</span></span></button>
-            <button class="settings-row" type="button" id="settingsOfflineBtn"><span class="settings-text"><strong>Offline-first</strong><span class="settings-sub">Records save on this phone and sync when you get network</span></span></button>
+            <button class="settings-row" type="button" id="settingsOfflineBtn"><span class="settings-text"><strong>Offline-first</strong><span class="settings-sub">Records save on this phone — no internet needed.</span></span></button>
           </div>
         </div>
 
@@ -292,6 +294,14 @@
             <input id="importInput" type="file" accept="application/json,.json" hidden>
           </div>
           <button class="btn btn-danger-ghost btn-block" id="resetBtn" type="button">Erase all my data</button>
+        </div>
+
+        <div class="card">
+          <p class="card-eyebrow">Policies</p>
+          <div class="settings-list">
+            <a class="settings-row" href="privacy.html"><span class="settings-text"><strong>Privacy Policy</strong><span class="settings-sub">What Kua stores, and what it never collects</span></span></a>
+            <a class="settings-row" href="terms.html"><span class="settings-text"><strong>Terms of Service</strong><span class="settings-sub">Plans, payments, cancellations and your records</span></span></a>
+          </div>
         </div>
 
         <p class="fineprint center">Kua Farmers App · Made for farmers · Works offline</p>
@@ -438,7 +448,7 @@
       <div><label class="field-label" for="salePrice">Price each</label><input class="input" id="salePrice" type="number" min="0" step="0.01" placeholder="0.00" required></div>
     </div>
     <label class="field-label" for="saleBuyer">Buyer name</label>
-    <input class="input" id="saleBuyer" type="text" placeholder="e.g. The buyer's name">
+    <input class="input" id="saleBuyer" type="text" placeholder="e.g. Ama Serwaa">
     <p class="invoice-total">Total: <strong id="saleTotal">—</strong></p>
     <p class="form-error" id="saleError" role="alert" hidden></p>
     <div class="btn-row"><button class="btn btn-primary" type="submit">Record sale</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
@@ -461,7 +471,7 @@
   <h3 id="invoiceFormTitle">New invoice</h3>
   <form id="invoiceForm" novalidate>
     <label class="field-label" for="invoiceBuyer">Buyer</label>
-    <input class="input" id="invoiceBuyer" type="text" placeholder="e.g. The buyer's name" required>
+    <input class="input" id="invoiceBuyer" type="text" placeholder="e.g. Ama Serwaa" required>
     <div id="invoiceLines"></div>
     <button class="btn btn-ghost btn-small" id="invoiceAddLine" type="button">Add a line</button>
     <p class="invoice-total">Total: <strong id="invoiceTotal">—</strong></p>
@@ -553,7 +563,24 @@
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="printArea" class="print-area" hidden></div>
 
+<!-- QR scanner: full-screen camera view. The frame guide shows where to
+     hold the tag; the record opens by itself when a Kua tag is read. -->
+<div id="scannerView" class="scanner-view" hidden role="dialog" aria-modal="true" aria-labelledby="scannerTitle">
+  <div class="scanner-top">
+    <h2 id="scannerTitle">Scan animal tag</h2>
+    <button class="btn btn-ghost btn-small" type="button" id="scannerClose">Cancel</button>
+  </div>
+  <div class="scanner-frame-wrap">
+    <video id="scannerVideo" playsinline muted></video>
+    <div class="scanner-frame" aria-hidden="true"></div>
+    <p class="scanner-novideo" id="scannerNoVideo" hidden></p>
+  </div>
+  <p class="scanner-status" id="scannerStatus">Point your camera at a Kua QR tag.</p>
+  <p class="scanner-hint">Hold the code inside the frame — the record opens by itself.</p>
+</div>
+
 <script src="vendor/qrcode-generator.min.js"></script>
+<script src="vendor/jsqr.min.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>
