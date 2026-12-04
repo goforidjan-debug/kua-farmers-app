@@ -4,9 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
-    <meta name="description" content="Kua Farmers App — everything about farming in one place. Animals, fish ponds, crops, cash book, stock and sales, made for farmers. Free to start." />
+    <meta name="description" content="Kua Farmers App — everything you need to manage your farm, all in one place. Animals, fish ponds, crops, cash book, stock and sales, made for farmers. Free to start." />
     <link rel="icon" href="assets/kua-logo.png" />
-    <title>Kua Farmers App — Everything about farming in one place</title>
+    <title>Kua Farmers App — Everything you need to manage your farm, all in one place</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -53,7 +53,7 @@
         text-decoration:none;border:2px solid transparent;cursor:pointer;
         transition:background .15s ease,border-color .15s ease,color .15s ease;
       }
-      .btn-gold{background:var(--gold-grad);color:var(--green);}
+      .btn-gold{background:var(--gold-grad);color:#000;}
       .btn-gold:hover{background:linear-gradient(90deg,#a8841f,#c9971c);}
       .btn-green{background:var(--green-grad-btn);color:#fff;}
       .btn-green:hover{background:linear-gradient(90deg,#06231a,#0e3d29);}
@@ -87,8 +87,9 @@
       }
 
       /* ---------- Hero ---------- */
-      .hero{background:var(--green-grad);color:#fff;overflow:hidden;}
+      .hero{background:var(--green-grad);color:#fff;overflow:hidden;position:relative;}
       .hero-in{
+        position:relative;z-index:1;
         display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;
         padding-top:64px;padding-bottom:72px;
       }
@@ -119,27 +120,13 @@
         .phone-img{transform:none;}
       }
 
-      /* farmers photo band — fades into the green hero */
-      .hero-farmers{
-        position:relative;
-        max-width:880px;
-        margin:0 auto;
-        padding:0 0 56px;
-      }
-      .hero-farmers img{
-        width:100%;height:auto;display:block;
-        -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12%,#000 86%,transparent 100%),linear-gradient(to right,transparent 0,#000 9%,#000 91%,transparent 100%);
-        -webkit-mask-composite:source-in;
-        mask-image:linear-gradient(to bottom,transparent 0,#000 12%,#000 86%,transparent 100%),linear-gradient(to right,transparent 0,#000 9%,#000 91%,transparent 100%);
-        mask-composite:intersect;
-      }
-      /* green-dominant blend — the diagonal hero gradient washes over the
-         whole photo, with a stronger melt at top and bottom */
-      .hero-farmers::after{
-        content:"";position:absolute;inset:0 0 56px 0;pointer-events:none;
-        background:
-          linear-gradient(to bottom,rgba(9,43,29,.75),rgba(9,43,29,0) 22%,rgba(9,43,29,0) 70%,rgba(17,87,64,.7)),
-          linear-gradient(135deg,rgba(9,43,29,.55) 0%,rgba(17,87,64,.5) 100%);
+      /* farmers photo — the four-farmers image as the hero's own background:
+         edge to edge at the top, very faded, the headline and phone sit on it */
+      .hero-bg{position:absolute;top:0;left:0;right:0;z-index:0;overflow:hidden;pointer-events:none;}
+      .hero-bg img{
+        width:100%;height:auto;display:block;opacity:.08;
+        -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 62%,transparent 98%);
+        mask-image:linear-gradient(to bottom,#000 0%,#000 62%,transparent 98%);
       }
 
       /* ---------- Ghana strip ---------- */
@@ -176,7 +163,7 @@
       .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;}
       .step{background:var(--green-grad);border-radius:var(--radius);padding:30px 26px;color:#fff;}
       .step .num{
-        font-family:"Archivo",sans-serif;font-weight:900;font-size:15px;color:var(--green);
+        font-family:"Archivo",sans-serif;font-weight:900;font-size:15px;color:#000;
         background:var(--gold-grad);width:38px;height:38px;border-radius:50%;
         display:flex;align-items:center;justify-content:center;margin-bottom:18px;
       }
@@ -198,7 +185,7 @@
       .plan li svg{flex:none;margin-top:3px;}
       .plan .btn{margin-top:auto;}
       .plan .tag{
-        align-self:flex-start;background:var(--gold-grad);color:var(--green);
+        align-self:flex-start;background:var(--gold-grad);color:#000;
         font-size:12.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
         padding:5px 12px;border-radius:999px;margin-bottom:16px;
       }
@@ -291,11 +278,12 @@
 
       <!-- Hero -->
       <section class="hero">
+        <div class="hero-bg" aria-hidden="true"><img src="assets/farmers-hero.jpg" alt="" width="1600" height="1067" /></div>
         <div class="wrap hero-in">
           <div>
             <img class="logo-big" src="assets/kua-logo.png" alt="Kua Farmers App logo — a white letter K with a leaf and a goat on deep green" />
             <span class="madefor">Made for farmers</span>
-            <h1>Everything about farming in <span class="gold">one place</span></h1>
+            <h1>Everything you need to manage your farm, all in <span class="gold">one place</span></h1>
             <p class="lede">Your animals, fish ponds, crops, money and sales — all kept in one simple app on your phone. No notebook to lose, no records to forget.</p>
             <div class="hero-cta">
               <a class="btn btn-gold" href="https://kuafarmersapp.com/app/">Open the app</a>
@@ -311,9 +299,6 @@
             <p class="phone-caption">Sample prices — live prices coming soon</p>
           </div>
         </div>
-        <figure class="hero-farmers">
-          <img src="assets/farmers-hero.jpg" alt="Farmers using the Kua Farmers App — a cattle farmer at his pens, a maize farmer in her field, a fish farmer at his pond, and a vegetable farmer in her garden, each holding a phone showing the app" width="1600" height="1067" />
-        </figure>
       </section>
 
       <!-- Ghana launch note -->
