@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
-    <meta name="description" content="Partner With Kua — NGOs, cooperatives and farming organizations can put Kua in their farmers' hands with one Kua Pro Card per farmer." />
+    <meta name="description" content="Partner With Kua — Building the Digital Future of Agriculture, Together." />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="192x192" href="assets/kua-logo-icon.png" />
     <link rel="apple-touch-icon" href="assets/kua-logo-icon.png" />
@@ -261,9 +261,26 @@
         .wa-float{transition:none;}
       }
 
-      /* Partner page only */
-      .partner-cta{display:flex;flex-wrap:wrap;gap:14px;margin-top:26px;}
-      .partner-cta .btn{white-space:nowrap;}
+      /* About page only */
+      .about-hero{background:var(--green-grad);color:#eaf3ed;padding:64px 0 56px;}
+      .about-hero h1{color:#fff;font-size:clamp(34px,5vw,56px);max-width:18em;}
+      .about-hero .eyebrow{display:block;font-weight:800;letter-spacing:.14em;font-size:13px;color:var(--gold);margin-bottom:14px;}
+      .about-hero p{color:#d5e5db;font-size:18px;max-width:38em;}
+      .about-hero p + p{margin-top:14px;}
+      .about-list{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:12px;}
+      .about-list li{position:relative;padding-left:26px;font-weight:600;color:var(--ink);}
+      .about-list li::before{content:"";position:absolute;left:2px;top:9px;width:9px;height:9px;border-radius:50%;background:var(--gold);}
+      .about-closing{text-align:center;padding:8px 0 4px;}
+      .about-closing .tagline{font-family:"Archivo",system-ui,sans-serif;font-weight:800;font-size:clamp(24px,3.4vw,34px);line-height:1.2;color:var(--green);margin:0 0 6px;}
+      .about-closing .tagline2{font-weight:700;color:var(--muted);margin:0 0 26px;}
+      .about .block > .wrap > p, .about .block > .wrap > .about-list{max-width:68ch;}
+      .about-hero h1, .about h2, .about-closing .tagline{text-wrap:balance;}
+
+      /* Partner page only: H3 subsections */
+      .partner-sub + .partner-sub{margin-top:28px;}
+      .partner-sub h3{margin:0 0 10px;font-size:22px;font-weight:800;}
+      .about .block > .wrap > h3{margin:28px 0 10px;font-size:22px;font-weight:800;}
+      .about .block .partner-sub p{max-width:68ch;}
     </style>
   </head>
   <body class="about partner">
@@ -289,80 +306,102 @@
       <!-- Partner hero -->
       <section class="about-hero">
         <div class="wrap">
-          <span class="eyebrow">For NGOs, cooperatives and farming organizations</span>
           <h1>Partner With Kua</h1>
-          <p>You already work with farmers. Kua gives each of them a simple way to keep their farm records, money and stock in one place &mdash; and your organization can put it in their hands.</p>
+          <p>Building the Digital Future of Agriculture, Together</p>
         </div>
       </section>
 
       <section class="block">
         <div class="wrap">
-          <div class="sec-head"><h2>How it works</h2></div>
-          <div class="steps">
-            <div class="step">
-              <div class="num">1</div>
-              <h3>Talk to us</h3>
-              <p>Tell us how many farmers are in your program and which plan fits them. We agree the details together.</p>
-            </div>
-            <div class="step">
-              <div class="num">2</div>
-              <h3>Receive Pro Cards</h3>
-              <p>We send you one Kua Pro Card per farmer, each with its own code.</p>
-            </div>
-            <div class="step">
-              <div class="num">3</div>
-              <h3>Farmers redeem it</h3>
-              <p>Each farmer opens the Kua app, taps &ldquo;Redeem Kua Pro Card&rdquo;, and enters the code. Pro is unlocked for a year. No PayPal and no bank card needed on the farmer&rsquo;s side.</p>
-            </div>
+          <p>Agriculture is one of the most important drivers of economic growth, food security, and rural livelihoods. Yet many farming organizations still face the same challenge: helping thousands of farmers keep accurate records, improve productivity, and operate as sustainable businesses.</p>
+          <p>Kua exists to help solve that challenge.</p>
+          <p>We partner with NGOs, farmer-based organizations, cooperatives, agricultural programs, development agencies, agribusinesses, and government initiatives that are committed to empowering farmers with practical digital tools.</p>
+          <p>Together, we can help farmers move beyond paper records and gain the visibility they need to make better decisions, improve profitability, and build stronger agricultural enterprises.</p>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="wrap">
+          <div class="sec-head"><h2>Why Partner With Kua?</h2></div>
+          <p>Kua provides farmers with a simple, accessible platform to manage:</p>
+          <ul class="about-list">
+            <li>Livestock and poultry records</li>
+            <li>Fish pond operations</li>
+            <li>Crop production activities</li>
+            <li>Farm inventory and stock</li>
+            <li>Sales and customer transactions</li>
+            <li>Farm finances and cash flow</li>
+            <li>Invoices and receipts</li>
+            <li>Reminders, weather updates, and market information</li>
+          </ul>
+          <p>Our platform is designed to be easy to adopt, even for first-time technology users, making it ideal for large-scale farmer onboarding and development programs.</p>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="wrap">
+          <div class="sec-head"><h2>Who We Work With</h2></div>
+          <div class="partner-sub">
+            <h3>NGOs &amp; Development Organizations</h3>
+            <p>Support farmer livelihoods with practical digital tools that improve record-keeping, financial visibility, and operational efficiency.</p>
+            <p>Whether your focus is food security, climate resilience, women's empowerment, youth employment, or agricultural development, Kua can help strengthen the farmers you serve.</p>
+          </div>
+          <div class="partner-sub">
+            <h3>Cooperatives &amp; Farmer Associations</h3>
+            <p>Give members a modern system for managing farm records while creating greater consistency across your organization.</p>
+            <p>Help farmers become more organized, more productive, and more prepared for growth.</p>
+          </div>
+          <div class="partner-sub">
+            <h3>Agricultural Projects &amp; Donor Programs</h3>
+            <p>Improve program outcomes by introducing tools that farmers can continue using long after the project period ends.</p>
+            <p>Kua enables sustainable digital adoption that delivers ongoing value beyond training workshops and field visits.</p>
+          </div>
+          <div class="partner-sub">
+            <h3>Agribusinesses &amp; Input Suppliers</h3>
+            <p>Support your farmer network with tools that improve operational management and strengthen engagement throughout the value chain.</p>
           </div>
         </div>
       </section>
 
       <section class="block">
         <div class="wrap">
-          <div class="sec-head"><h2>What your farmers get</h2></div>
-          <p>Everything in the Pro plan they need: livestock records with a QR tag per animal, fish ponds, crop plots, cash book, stock with low-stock alerts, one-tap sales, and invoices with their farm logo. It works without internet, so it works on the farm.</p>
-        </div>
-      </section>
-
-      <section class="block">
-        <div class="wrap">
-          <div class="sec-head"><h2>Pricing &mdash; per farmer, per year</h2></div>
-          <ul class="about-list">
-            <li>Small &mdash; $9.90: Rabbits &amp; poultry up to 50 birds and rabbits together &middot; 1 pond &middot; crops up to 5 acres</li>
-            <li>Farm &mdash; $29.99: Goats, sheep &amp; pigs up to 99 &middot; rabbits &amp; poultry up to 499 &middot; cattle up to 9 &middot; ponds up to 4 &middot; crops up to 20 acres</li>
-            <li>Commercial &mdash; $199.90: 500+ poultry or rabbits &middot; 10+ cattle &middot; 100+ goats, sheep &amp; pigs combined &middot; 5+ ponds &middot; crops above 20 acres</li>
-          </ul>
-          <p style="margin-top:16px;">Large programs: talk to us and we will agree pricing for your numbers.</p>
-        </div>
-      </section>
-
-      <section class="block">
-        <div class="wrap">
-          <div class="sec-head"><h2>Farmers keep their own records</h2></div>
-          <p>A farmer&rsquo;s records stay on their own phone. Kua does not share a farmer&rsquo;s records with your organization or anyone else. What you give them is the tool &mdash; the records stay theirs.</p>
-        </div>
-      </section>
-
-      <section class="block">
-        <div class="wrap">
-          <div class="sec-head"><h2>Why it works for your program</h2></div>
-          <ul class="about-list">
-            <li>Works without internet &mdash; it works on the farm, not only in the office.</li>
-            <li>No account, no password &mdash; a farmer opens the app and starts.</li>
-            <li>One code, one farmer, one year &mdash; simple to hand out and simple to track.</li>
-          </ul>
-        </div>
-      </section>
-
-      <section class="block">
-        <div class="wrap">
-          <div class="sec-head"><h2>Tell us about your program</h2></div>
-          <p>Tell us how many farmers you want to cover and which plan fits them. We will reply with the next step.</p>
-          <div class="partner-cta">
-            <a class="btn btn-green" href="mailto:help@kuafarmersapp.com">Email help@kuafarmersapp.com</a>
-            <a class="btn btn-outline" href="https://wa.me/233243150433">WhatsApp +233 24 315 0433</a>
+          <div class="sec-head"><h2>Partnership Opportunities</h2></div>
+          <div class="partner-sub">
+            <h3>Pilot Programs</h3>
+            <p>Launch a structured pilot with selected farmers or communities and evaluate the impact of digital farm management in your program area.</p>
           </div>
+          <div class="partner-sub">
+            <h3>Farmer Onboarding Initiatives</h3>
+            <p>Work with Kua to introduce and train farmers on modern farm record-keeping practices using a platform designed specifically for agricultural operations.</p>
+          </div>
+          <div class="partner-sub">
+            <h3>Distribution Partnerships</h3>
+            <p>Integrate Kua into your agricultural ecosystem and expand access to digital farm management tools across your network.</p>
+          </div>
+          <div class="partner-sub">
+            <h3>Strategic Collaborations</h3>
+            <p>We welcome opportunities to work with organizations seeking innovative approaches to agricultural transformation, farmer empowerment, and rural economic development.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="wrap">
+          <div class="sec-head"><h2>Our Shared Vision</h2></div>
+          <p>We believe the future of agriculture will be built on better data, better decisions, and better opportunities for farmers.</p>
+          <p>Our vision is a future where every farmer, regardless of farm size or location, has access to the same level of management tools and business visibility as the world's most advanced agricultural enterprises.</p>
+          <p>By partnering with Kua, you are helping accelerate that future.</p>
+          <p>Together, we can empower farmers, strengthen agricultural businesses, improve food security, and drive sustainable economic growth across Africa and beyond.</p>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="wrap">
+          <div class="sec-head"><h2>Let's Build the Future of Farming</h2></div>
+          <p>Whether you are looking to onboard farmers, launch a pilot program, support a cooperative, or explore a strategic partnership, we would love to hear from you.</p>
+          <h3>Talk to us</h3>
+          <p><a href="mailto:help@kuafarmersapp.com">&#128231; help@kuafarmersapp.com</a></p>
+          <p>Partner with Kua and help bring the power of digital agriculture to the farmers who feed the world.</p>
         </div>
       </section>
 
