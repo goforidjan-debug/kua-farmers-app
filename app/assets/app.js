@@ -833,7 +833,7 @@ function canAddAnimals(species, n) {
   var g = speciesGroup(species);
   if (state.plan === 'small') {
     if (g === 'poultry' || g === 'rabbit') {
-      if (c.birds + c.rabbits + n > 50) return { ok: false, need: 'farm', why: 'Small covers up to 50 birds and rabbits. Farm covers up to 499 birds, and goats, sheep and pigs.' };
+      if (c.birds + c.rabbits + n > 50) return { ok: false, need: 'farm', why: 'Small covers up to 50 birds and rabbits. Farm covers up to 499 birds and rabbits, plus goats, sheep and pigs up to 99.' };
       return { ok: true };
     }
     return { ok: false, need: 'farm', why: 'Small covers rabbits and poultry only. Goats, sheep, pigs and cattle need Farm.' };
@@ -911,7 +911,7 @@ function limitToast(need) {
   need = need || requiredTier();
   if (need === 'commercial') return 'Your farm needs Commercial — $19.99 / month, unlimited animals, ponds and acres.';
   if (need === 'farm') return 'Your farm needs Farm — $2.99 / month.';
-  return 'Small covers rabbits and poultry up to 50 birds, and up to 5 acres of crops — $0.99 / month.';
+  return 'Small covers up to 50 birds and rabbits together, and up to 5 acres of crops — $0.99 / month.';
 }
 function trialDaysLeft() {
   if (!state.trialEndsAt) return 0;
@@ -1470,7 +1470,7 @@ function renderHome() {
 function renderRecords() {
   var c = farmCounts();
   var note = trialActive() && state.plan === 'free'
-    ? 'Free trial — ' + trialLabel() + ' left of unlimited animals.'
+    ? 'Free trial — ' + trialLabel() + ' left, with unlimited animals.'
     : (state.plan === 'commercial'
       ? 'Commercial plan — unlimited animals, ponds and acres.'
       : (state.plan === 'farm'
@@ -1880,7 +1880,7 @@ function renderProfile() {
     $('upgradeBtn').textContent = 'Upgrade to Farm — $2.99 / month';
   } else if (trialActive()) {
     $('planName').textContent = 'Free trial';
-    $('planDesc').textContent = 'Free trial — ' + trialLabel() + ' left of unlimited animals, ponds and acres.';
+    $('planDesc').textContent = 'Free trial — ' + trialLabel() + ' left, with unlimited animals, ponds and acres.';
     $('planProgress').style.display = 'none';
     $('upgradeBtn').style.display = '';
     $('upgradeBtn').textContent = 'See plans — from $0.99 / month';
@@ -1952,7 +1952,7 @@ function mountPayPalButton(planId, boxId, plan) {
         toast(state.plan === 'commercial'
           ? 'Welcome to Commercial — unlimited animals, ponds and acres for your farm.'
           : state.plan === 'small'
-            ? 'Welcome to Small — rabbits and poultry up to 50 birds, and up to 5 acres of crops.'
+            ? 'Welcome to Small — up to 50 birds and rabbits together, and up to 5 acres of crops.'
             : 'Welcome to Farm — goats, sheep, pigs, poultry and ponds, and up to 20 acres of crops.');
       },
       onCancel: function () { toast('No charge made — nothing has changed.'); },
@@ -2044,7 +2044,7 @@ function renderUpgradeSheet() {
       ? 'Your farm has outgrown the ' + tierName() + ' plan — ' + tierLabel(req) + ' fits your farm.'
       : state.plan === 'commercial' ? 'You are on Commercial — unlimited animals, ponds and acres.'
       : state.plan === 'farm' ? 'You are on Farm — goats, sheep, pigs, poultry and ponds, and up to 20 acres of crops.'
-      : state.plan === 'small' ? 'You are on Small — rabbits and poultry up to 50 birds, and up to 5 acres of crops.'
+      : state.plan === 'small' ? 'You are on Small — up to 50 birds and rabbits together, and up to 5 acres of crops.'
       : trialActive() ? 'Your free trial gives you full access for ' + trialLabel() + '. Everything else stays the same — your records, stock and cash book are already yours.'
       : 'Your free plan includes 15 animals, 1 poultry flock and 1 pond — but no crop plots. Crops start on Small. Everything else stays the same — your records, stock and cash book are already yours.';
   /* Accordion: one tier's drop-down open at a time. A fresh open
@@ -2156,7 +2156,7 @@ function showScannerError(msg) {
   nv.hidden = false;
   $('scannerStatus').textContent = 'Scanner is off.';
   var hint = $('scannerHint');
-  if (hint) hint.textContent = 'Open the animal from the list instead';
+  if (hint) hint.textContent = 'Open the animal from the list instead.';
 }
 function handleScanned(text) {
   var now = Date.now();
@@ -2693,7 +2693,7 @@ function wireForms() {
         vaccinations: [], heat: [], breeding: [], photos: [], weights: [], targetKg: '', createdAt: todayStr()
       });
       save(); closeSheets(); render();
-      toast('Flock of ' + count + ' ' + species.toLowerCase() + ' added — its QR tag is ready.');
+      toast('Flock of ' + count + ' ' + species.toLowerCase() + (count > 1 ? 's' : '') + ' added — its QR tag is ready.');
       return;
     }
     var seenIds = {};
@@ -3167,7 +3167,7 @@ function wireButtons() {
         : state.plan === 'farm'
           ? 'Farm plan: up to 99 goats, sheep and pigs, 499 birds and rabbits, 9 cattle. Each animal gets its own name, tag and QR code.'
           : state.plan === 'small'
-            ? 'Small plan: rabbits and poultry up to 50 birds together. Each flock gets its own name, tag and QR code.'
+            ? 'Small plan: up to 50 birds and rabbits together. Each flock gets its own name, tag and QR code.'
             : 'Free plan: up to 15 animals and 1 poultry flock. Each animal gets its own name, tag and QR code.';
     openSheet('sheet-bulk-add');
   });
@@ -3256,7 +3256,7 @@ function wireButtons() {
   $('settingsLogoBtn').addEventListener('click', function () { $('editProfileBtn').click(); });
   $('settingsCountryBtn').addEventListener('click', function () { $('editProfileBtn').click(); });
   $('settingsOfflineBtn').addEventListener('click', function () {
-    toast('Offline-first: everything on this screen already works without network.');
+    toast('Offline-first: everything on this screen already works without a network connection.');
   });
   $('peCountry').addEventListener('change', function () { syncLocation('pe', false); });
   $('peRegion').addEventListener('change', function () { fillTownSelect($('peTown'), 'GHA', $('peRegion').value, ''); });
