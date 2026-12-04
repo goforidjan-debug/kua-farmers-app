@@ -199,15 +199,18 @@
         <div id="rec-animals" class="rec-pane">
           <p class="plan-note" id="animalPlanNote"></p>
           <ul id="animalList" class="list-cards"></ul>
+          <div id="animalMore"></div>
           <button class="btn btn-primary btn-block" id="addAnimalBtn" type="button">+ Add animal</button>
           <button class="btn btn-ghost btn-block" id="bulkAddBtn" type="button" style="margin-top:10px">+ Add many animals</button>
         </div>
         <div id="rec-ponds" class="rec-pane" hidden>
           <ul id="pondList" class="list-cards"></ul>
+          <div id="pondMore"></div>
           <button class="btn btn-primary btn-block" id="addPondBtn" type="button">+ Add pond</button>
         </div>
         <div id="rec-crops" class="rec-pane" hidden>
           <ul id="plotList" class="list-cards"></ul>
+          <div id="plotMore"></div>
           <button class="btn btn-primary btn-block" id="addPlotBtn" type="button">+ Add crop plot</button>
         </div>
       </section>
@@ -218,6 +221,7 @@
         <p class="screen-sub">Feed, seed, medicine, tools and produce — what's on hand, and what's running low.</p>
         <div id="lowStockBanner" class="low-banner" hidden></div>
         <ul id="stockList" class="list-cards"></ul>
+        <div id="stockMore"></div>
         <button class="btn btn-primary btn-block" id="addStockBtn" type="button">Add stock item</button>
       </section>
 
@@ -246,11 +250,13 @@
         <div class="card">
           <div class="card-head"><p class="card-eyebrow">Cash book</p></div>
           <ul id="cashList" class="list-plain"></ul>
+          <div id="cashMore"></div>
         </div>
 
         <div class="card">
           <div class="card-head"><p class="card-eyebrow">Invoices and receipts</p></div>
           <ul id="invoiceList" class="list-plain"></ul>
+          <div id="invoiceMore"></div>
         </div>
 
         <div class="card" id="reportCard">
