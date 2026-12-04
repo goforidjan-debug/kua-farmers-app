@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<!-- KUA UI UPLIFT — PROTOTYPE (not live code). Website hero + pricing in the
+     new direction. Live copy is verbatim; the only NEW words are the short
+     "best for" lines inside the closed pricing cards (marked PROPOSED in the
+     report) and the shortened pay-note. Changes vs live: no duplicated hero
+     logo; collage .08 → .14 opacity + stronger bottom fade; green checkmarks
+     (gold restrained); phone with L2 shadow; closed pricing cards show a
+     summary so they no longer read empty; open Farm card has a stacked
+     scannable limits list + L2 elevation; "Most popular" is a gold-soft
+     pill with dark text; Partner link added to the nav. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kua Farmers App — uplift prototype (hero + pricing)</title>
+<style>
+  :root{
+    --green:#115740; --green-dark:#092b1d; --green-2:#0e3d29;
+    --green-grad:linear-gradient(135deg,#092b1d 0%,#115740 100%);
+    --green-grad-btn:linear-gradient(90deg,#092b1d 0%,#115740 100%);
+    --gold-grad:linear-gradient(90deg,#c9971c,#e8b93b);
+    --green-soft:#eef5f1; --green-line:#d7e6dd;
+    --gold:#c9971c; --gold-dark:#a8841f; --gold-soft:#faf3dc; --gold-text:#8a6508;
+    --ink:#12291c; --muted:#4c5f55; --line:#e2ece1;
+    --radius:20px;
+    --shadow-1:0 1px 2px rgba(9,43,29,.05),0 4px 16px rgba(9,43,29,.06);
+    --shadow-2:0 12px 32px rgba(9,43,29,.14);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);font-size:17px;line-height:1.6;background:#fff}
+  h1,h2,h3{font-family:"Archivo",system-ui,sans-serif;line-height:1.12;margin:0;color:var(--green);text-wrap:balance}
+  a{color:var(--green)}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;min-height:52px;padding:14px 28px;border-radius:12px;font-family:"Archivo",sans-serif;font-weight:700;font-size:16px;text-decoration:none;border:0;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease,opacity .15s ease}
+  .btn:active{transform:translateY(1px);opacity:.88}
+  .btn-gold{background:var(--gold-grad);color:#000;box-shadow:var(--shadow-1)}
+  .btn-green{background:var(--green-grad-btn);color:#fff;box-shadow:var(--shadow-1)}
+
+  /* topbar */
+  .topbar{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.96);border-bottom:1px solid var(--green-line)}
+  .topbar-in{display:flex;align-items:center;gap:20px;padding-top:10px;padding-bottom:10px}
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none}
+  .brand img{width:42px;height:42px;border-radius:9px}
+  .brand-name{font-family:"Archivo",sans-serif;font-weight:800;font-size:19px;color:var(--green);line-height:1.1}
+  .brand-name small{display:block;font-family:"Public Sans",sans-serif;font-weight:600;font-size:11.5px;color:var(--muted);letter-spacing:.04em}
+  .nav{margin-left:auto;display:flex;align-items:center;gap:4px}
+  .nav a.navlink{color:var(--green);text-decoration:none;font-weight:600;font-size:15px;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;border-radius:8px}
+  .nav a.navlink:hover{background:var(--green-soft)}
+  .nav .btn{min-height:44px;padding:10px 18px;margin-left:8px}
+
+  /* hero */
+  .hero{background:var(--green-grad);color:#fff;overflow:hidden;position:relative}
+  .hero-bg{position:absolute;inset:0}
+  .hero-bg img{width:100%;height:100%;object-fit:cover;opacity:.14}
+  .hero-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,43,29,.25),rgba(9,43,29,0) 40%,rgba(9,43,29,.55))}
+  .hero-in{position:relative;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;padding-top:72px;padding-bottom:72px}
+  .madefor{display:inline-block;background:rgba(212,175,55,.16);color:var(--gold);font-weight:700;font-size:13.5px;letter-spacing:.09em;text-transform:uppercase;padding:7px 14px;border-radius:999px;margin-bottom:20px}
+  .hero h1{color:#fff;font-size:clamp(38px,5.4vw,58px);font-weight:900}
+  .hero h1 .gold{color:#e8b93b}
+  .lede{font-size:19px;color:#dcebe0;max-width:32em;margin:18px 0 28px}
+  .hero-cta{display:flex;gap:12px}
+  .hero-points{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:26px;font-size:15px;font-weight:600;color:#dcebe0}
+  .hero-points span{display:inline-flex;align-items:center;gap:8px}
+  .phone-stage{text-align:center}
+  .phone-img{width:100%;max-width:340px;height:auto;border-radius:36px;box-shadow:0 24px 48px rgba(0,0,0,.35);display:block;margin:0 auto}
+  .phone-caption{color:#bcd2c4;font-size:14px;margin:14px 0 0}
+
+  /* ghana strip */
+  .ghana{background:var(--gold-soft);border-bottom:1px solid #eadfae}
+  .ghana-in{display:flex;align-items:center;gap:12px;padding-top:12px;padding-bottom:12px}
+  .ghana p{margin:0;font-size:15.5px}
+  .ghana p strong{color:var(--green)}
+  .flag{display:inline-flex;border-radius:4px;overflow:hidden;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+
+  /* sections */
+  section.block{padding:76px 0;scroll-margin-top:80px}
+  .sec-head{margin-bottom:48px}
+  .sec-head h2{font-size:clamp(28px,3.6vw,38px);font-weight:800;margin-bottom:12px}
+  .sec-head p{font-size:17.5px;color:var(--muted);max-width:68ch;margin:0}
+  .eyebrow{display:block;font-weight:800;letter-spacing:.06em;font-size:13.5px;color:var(--gold);text-transform:uppercase;margin-bottom:12px}
+
+  /* pricing */
+  .plans{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;align-items:start}
+  .plan{border:1px solid var(--green-line);border-radius:var(--radius);padding:24px 22px;background:#fff;display:flex;flex-direction:column;box-shadow:var(--shadow-1);transition:box-shadow .2s ease}
+  .plan[open]{box-shadow:var(--shadow-2)}
+  .plan summary{list-style:none;cursor:pointer}
+  .plan summary::-webkit-details-marker{display:none}
+  .plan-head-row{display:flex;align-items:baseline;gap:8px}
+  .plan-name{font-family:"Archivo",sans-serif;font-weight:800;font-size:15px;letter-spacing:.07em;text-transform:uppercase;color:var(--green)}
+  .popular{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--gold-text);background:var(--gold-soft);border-radius:999px;padding:3px 10px}
+  .plan-chev{flex:none;margin-left:auto;color:var(--green);transition:transform .2s ease}
+  .plan[open] .plan-chev{transform:rotate(180deg)}
+  .price{font-family:"Archivo",sans-serif;font-weight:900;font-size:34px;margin:8px 0 0;color:var(--green)}
+  .price small{font-size:15px;font-weight:600;color:var(--muted)}
+  .plan-peek{margin:12px 0 0;color:var(--muted);font-size:15px;line-height:1.55}
+  .plan-peek strong{display:block;color:var(--green);font-size:15px;margin-bottom:2px}
+  .plan[open] .peek-limits{display:none}
+  .plan-body{display:flex;flex-direction:column;flex:1;padding-top:14px}
+  .plan-list{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:9px}
+  .plan-list li{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:var(--ink)}
+  .plan-list li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--gold);margin-top:8px}
+  .plan .btn{width:100%;margin-top:auto}
+  .plan .btn + .btn{margin-top:10px}
+  .pay-note{margin-top:22px;max-width:68ch;background:var(--gold-soft);border:1px solid #eadfae;border-radius:var(--radius);padding:18px 22px;font-size:15.5px;color:#5c4a08}
+  .pay-note strong{color:var(--green)}
+  .proto-note{max-width:68ch;margin:22px 0 0;font-size:13.5px;color:var(--muted)}
+
+  @media (max-width:1000px){.plans{grid-template-columns:1fr 1fr}}
+  @media (max-width:700px){
+    .plans{grid-template-columns:1fr}
+    .hero-in{grid-template-columns:1fr;gap:32px;padding-top:48px;padding-bottom:48px}
+    .phone-img{max-width:260px}
+    section.block{padding:56px 0}
+    .nav a.navlink{display:none}
+    .ghana-in{flex-wrap:nowrap}
+    .ghana-in .flag svg{width:32px;height:22px}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="#top" aria-label="Kua Farmers App — home">
+      <img src="kua-logo-icon.png" alt="Kua Farmers App logo">
+      <span class="brand-name">Kua Farmers App<small>MADE FOR FARMERS</small></span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a class="navlink" href="#features">Features</a>
+      <a class="navlink" href="#how">How it works</a>
+      <a class="navlink" href="#pricing">Pricing</a>
+      <a class="navlink" href="#faq">FAQ</a>
+      <a class="navlink" href="#about">About</a>
+      <a class="navlink" href="#partner">Partner</a>
+      <a class="btn btn-green" href="#app">Open the app</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-bg" aria-hidden="true"><img src="farmers-hero.jpg" alt="" width="1600" height="1067"></div>
+    <div class="wrap hero-in">
+      <div>
+        <span class="madefor">Made for farmers</span>
+        <h1>Everything you need to manage your farm, all in <span class="gold">one place</span></h1>
+        <p class="lede">Your animals, fish ponds, crops, money and sales — all kept in one simple app on your phone. No notebook to lose, no records to forget.</p>
+        <div class="hero-cta">
+          <a class="btn btn-gold" href="#app">Open the app</a>
+        </div>
+        <div class="hero-points">
+          <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5 10 18 20 6" stroke="#A8D8BD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Free to start</span>
+          <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5 10 18 20 6" stroke="#A8D8BD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Opens in your browser — no download</span>
+          <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5 10 18 20 6" stroke="#A8D8BD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Works offline after first load</span>
+        </div>
+      </div>
+      <div class="phone-stage">
+        <img class="phone-img" src="iphone-kua-home.png" alt="An iPhone showing the Kua Farmers App home screen — today's weather for Accra, Ghana, with the three-day forecast, and today's market prices for maize and catfish" width="1200" height="2460">
+        <p class="phone-caption">Sample prices — live prices coming soon</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="ghana">
+    <div class="wrap ghana-in">
+      <span class="flag" aria-hidden="true">
+        <svg width="40" height="27" viewBox="0 0 40 27"><rect width="40" height="9" fill="#CE1126"/><rect y="9" width="40" height="9" fill="#FCD116"/><rect y="18" width="40" height="9" fill="#006B3F"/><path d="M20 10.2l.94 1.9 2.1.3-1.52 1.48.36 2.09L20 14.98l-1.88.99.36-2.09-1.52-1.48 2.1-.3z" fill="#000"/></svg>
+      </span>
+      <p><strong>Launching in Ghana Soon!</strong> Made for farmers. Built for growth.</p>
+    </div>
+  </div>
+
+  <section class="block" id="pricing">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Pricing</span>
+        <h2>Our Plans</h2>
+        <p>Start free. Upgrade only when your farm outgrows the free plan.</p>
+      </div>
+      <div class="plans">
+        <details class="plan">
+          <summary>
+            <span class="plan-head-row"><span class="plan-name">Free</span><svg class="plan-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="price">$0</span>
+            <span class="plan-peek"><strong>For trying Kua</strong><span class="peek-limits">15 animals · 1 pond<br>No crop plots</span></span>
+          </summary>
+          <div class="plan-body">
+            <ul class="plan-list">
+              <li>15 animals</li>
+              <li>1 poultry flock</li>
+              <li>1 pond</li>
+              <li>No crop plots</li>
+            </ul>
+            <a class="btn btn-green" href="#app">Open the app</a>
+          </div>
+        </details>
+
+        <details class="plan">
+          <summary>
+            <span class="plan-head-row"><span class="plan-name">Small</span><svg class="plan-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="price">$0.99 <small>/ month</small></span>
+            <span class="plan-peek"><strong>For rabbits &amp; poultry</strong><span class="peek-limits">Up to 50 birds and rabbits<br>1 pond · crops up to 5 acres</span></span>
+          </summary>
+          <div class="plan-body">
+            <ul class="plan-list">
+              <li>Rabbits &amp; poultry up to 50 birds and rabbits together</li>
+              <li>1 pond</li>
+              <li>Crops up to 5 acres</li>
+            </ul>
+            <a class="btn btn-green" href="#app">Monthly — $0.99</a>
+            <a class="btn btn-gold" href="#app">Yearly — $9.90 · save $1.98</a>
+          </div>
+        </details>
+
+        <details class="plan" open>
+          <summary>
+            <span class="plan-head-row"><span class="plan-name">Farm</span><span class="popular">Most popular</span><svg class="plan-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="price">$2.99 <small>/ month</small></span>
+            <span class="plan-peek"><strong>For growing farms</strong><span class="peek-limits">Goats, sheep &amp; pigs up to 99<br>Rabbits &amp; poultry up to 499</span></span>
+          </summary>
+          <div class="plan-body">
+            <ul class="plan-list">
+              <li>Goats, sheep &amp; pigs up to 99</li>
+              <li>Rabbits &amp; poultry up to 499</li>
+              <li>Cattle up to 9</li>
+              <li>Ponds up to 4</li>
+              <li>Crops up to 20 acres</li>
+            </ul>
+            <a class="btn btn-green" href="#app">Monthly — $2.99</a>
+            <a class="btn btn-gold" href="#app">Yearly — $29.99 · save $5.89</a>
+          </div>
+        </details>
+
+        <details class="plan">
+          <summary>
+            <span class="plan-head-row"><span class="plan-name">Commercial</span><svg class="plan-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="price">$19.99 <small>/ month</small></span>
+            <span class="plan-peek"><strong>For big farms</strong><span class="peek-limits">500+ birds · 10+ cattle<br>100+ goats, sheep &amp; pigs · 5+ ponds</span></span>
+          </summary>
+          <div class="plan-body">
+            <ul class="plan-list">
+              <li>Unlimited animals, ponds &amp; acres</li>
+              <li>500+ birds · 10+ cattle</li>
+              <li>100+ goats, sheep &amp; pigs combined</li>
+              <li>5+ ponds · crops above 20 acres</li>
+            </ul>
+            <a class="btn btn-green" href="#app">Monthly — $19.99</a>
+            <a class="btn btn-gold" href="#app">Yearly — $199.90 · save $39.98</a>
+          </div>
+        </details>
+      </div>
+      <p class="pay-note"><strong>Pay with PayPal.</strong> Prices are in US dollars. Cancel anytime from your PayPal account. Yearly plans: pay for 10 months, get 12.</p>
+      <p class="proto-note">Prototype note: the "For trying Kua / For rabbits &amp; poultry / For growing farms / For big farms" lines and the shortened pay-note are proposed new copy for Godwin's approval — everything else on this page is the live wording.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<!-- KUA UI UPLIFT — PROTOTYPE (not live code). App Home screen in the new
+     direction. Seeded demo farm: Kwame Mensah, Green Valley Farm, Kumasi,
+     Ghana — same numbers as the live audit screenshots. Changes vs live:
+     offline status is a compact chip in the header (not a full-width
+     banner); weather card gets L2 elevation; reminders show the top 5
+     with a "Show all 14 reminders · 1 done" footer (the endless wall is
+     gone) and a circular Done control; at-a-glance tiles wrap fully with
+     NO ellipsis; tab-bar active is a soft-green wash, not a dark pill;
+     rows use inset dividers; section labels stay gold caps. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kua — Home (uplift prototype)</title>
+<style>
+  :root{
+    --green:#115740; --green-dark:#092b1d;
+    --green-grad:linear-gradient(135deg,#092b1d 0%,#115740 100%);
+    --green-grad-btn:linear-gradient(90deg,#092b1d 0%,#115740 100%);
+    --gold-grad:linear-gradient(90deg,#c9971c,#e8b93b);
+    --green-soft:#eef5f1; --green-soft-2:#e7f2e9; --green-line:#d7e6dd;
+    --gold:#c9971c; --gold-soft:#faf3dc; --gold-text:#8a6508;
+    --ink:#12291c; --muted:#4c5f55; --line:#e2ece1;
+    --red-soft:#fdecea; --red-text:#a93226;
+    --shadow-1:0 1px 2px rgba(9,43,29,.05),0 4px 16px rgba(9,43,29,.06);
+    --shadow-2:0 12px 32px rgba(9,43,29,.14);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);font-size:16px;line-height:1.55;background:#e9efea}
+  .phone{max-width:430px;margin:0 auto;background:#fff;min-height:100vh;padding:0 16px 104px;position:relative}
+  @media (min-width:500px){.phone{box-shadow:0 0 0 1px var(--green-line),0 24px 64px rgba(9,43,29,.18)}}
+  h1{font-size:26px;margin:0}
+  a{color:var(--green)}
+
+  /* header */
+  .hdr{display:flex;align-items:center;gap:12px;padding-top:18px;padding-bottom:4px}
+  .hdr .avatar{width:48px;height:48px;border-radius:12px;flex:none;overflow:hidden;box-shadow:var(--shadow-1)}
+  .hdr .avatar img{width:100%;height:100%;display:block}
+  .hdr .who{flex:1;min-width:0}
+  .hdr .who-top{display:flex;align-items:center;gap:8px}
+  .hdr .greet{font-size:13px;color:var(--muted)}
+  .hdr .name{display:block;font-size:17px;font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hdr .spacer{flex:1}
+  .chip-offline{display:inline-flex;align-items:center;gap:6px;background:var(--green-soft);color:var(--green);font-size:12.5px;font-weight:700;padding:6px 10px;border-radius:999px;white-space:nowrap;margin-left:auto}
+  .chip-offline i{width:7px;height:7px;border-radius:50%;background:#2e8b57;display:inline-block}
+  .bell{position:relative;width:44px;height:44px;flex:none;border:1px solid var(--green-line);border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .bell .dot{position:absolute;top:9px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--gold);border:2px solid #fff}
+
+  /* sections */
+  .sec-label{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin:22px 0 10px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-1);padding:18px;margin-bottom:16px}
+  .card-tight{padding:8px 18px}
+  .row{display:flex;align-items:center;gap:12px;padding:12px 0}
+  .row + .row{border-top:1px solid var(--line)}
+  .row .grow{flex:1;min-width:0}
+  .row .title{font-weight:700;font-size:15.5px;line-height:1.4}
+  .row .sub{font-size:13.5px;color:var(--muted);line-height:1.4}
+  .date-chip{flex:none;background:var(--green-soft);color:var(--green);font-size:12.5px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap}
+  .chev{flex:none;color:var(--muted)}
+  .done-btn{flex:none;width:44px;height:44px;border:1px solid var(--green-line);border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .done-btn .ring{width:22px;height:22px;border:2px solid var(--green);border-radius:50%}
+  .card-foot{display:flex;align-items:center;justify-content:space-between;padding:12px 0 4px;border-top:1px solid var(--line);margin-top:4px;color:var(--green);font-weight:700;font-size:15px;cursor:pointer}
+
+  /* weather hero */
+  .weather{background:var(--green-grad);color:#fff;border-radius:20px;box-shadow:var(--shadow-2);padding:20px;margin-top:16px}
+  .weather .place{color:#e8b93b;font-weight:800;font-size:13px;letter-spacing:.08em}
+  .weather .date{font-size:14px;color:#dcebe0;margin-top:2px}
+  .weather .temp-row{display:flex;align-items:baseline;gap:12px;margin-top:10px}
+  .weather .temp{font-size:44px;font-weight:800;line-height:1}
+  .weather .cond{font-size:16px;font-weight:600;color:#dcebe0}
+  .weather .wx-ic{margin-left:auto}
+  .weather .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .weather .wchip{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px}
+  .weather .note{font-size:13px;color:#bcd2c4;margin-top:12px}
+
+  /* market prices */
+  .mp-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .mp-head .t{color:var(--gold);font-weight:800;font-size:13px;letter-spacing:.08em}
+  .mp-head .pill{background:var(--green-soft);color:var(--green);font-size:12.5px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap}
+  .mp-row{display:flex;align-items:baseline;gap:8px;padding:10px 0}
+  .mp-row + .mp-row{border-top:1px solid var(--line)}
+  .mp-row .item{font-weight:700;font-size:16px}
+  .mp-row .amt{margin-left:auto;font-weight:800;font-size:16px;white-space:nowrap}
+  .mp-row .unit{font-size:13.5px;color:var(--muted);font-weight:600;white-space:nowrap}
+  .mp-note{font-size:13px;color:var(--muted);margin-top:8px}
+
+  /* money tiles */
+  .tiles2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+  .tile{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-1);padding:14px 16px}
+  .tile .lab{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .tile .val{font-size:20px;font-weight:800;margin-top:4px}
+  .tile.dark{background:var(--green-grad);border-color:transparent}
+  .tile.dark .lab{color:#e8b93b}
+  .tile.dark .val{color:#fff}
+  .tile .val.gold{color:var(--gold)}
+
+  /* quick actions */
+  .qa{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:4px}
+  .qa button{border:1px solid var(--line);background:#fff;border-radius:14px;box-shadow:var(--shadow-1);min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-family:inherit;font-size:13px;font-weight:700;color:var(--green);cursor:pointer;padding:8px 4px}
+  .qa button.gold{background:var(--gold-grad);border-color:transparent;color:#000}
+
+  /* buttons */
+  .btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;min-height:52px;padding:14px 20px;border-radius:12px;font-family:inherit;font-weight:700;font-size:16px;border:0;cursor:pointer;text-decoration:none}
+  .btn-gold{background:var(--gold-grad);color:#000;box-shadow:var(--shadow-1)}
+  .btn-dark{background:var(--green-grad-btn);color:#fff;box-shadow:var(--shadow-1)}
+  .btn-ghost{background:#fff;border:1px solid var(--green-line);color:var(--green)}
+  .btn-sm{min-height:44px;padding:10px 16px;font-size:14.5px}
+  .btn-block{width:100%}
+
+  /* glance tiles */
+  .glance{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .glance .tile .val{font-size:19px}
+  .glance .tile .sub2{font-size:13px;color:var(--muted);line-height:1.45;margin-top:4px}
+
+  /* tab bar */
+  .tabbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(430px,100%);background:#fff;border-top:1px solid var(--line);display:flex;padding:8px 6px calc(8px + env(safe-area-inset-bottom));z-index:10}
+  .tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;border-radius:14px;text-decoration:none;color:var(--muted);font-size:11.5px;font-weight:700}
+  .tabbar a.active{background:var(--green-soft-2);color:var(--green)}
+  .proto-note{margin-top:24px;font-size:13px;color:var(--muted);line-height:1.5}
+</style>
+</head>
+<body>
+<div class="phone">
+  <header class="hdr">
+    <span class="avatar"><img src="kua-logo-icon.png" alt="Kua logo"></span>
+    <span class="who">
+      <span class="who-top"><span class="greet">Good evening</span><span class="chip-offline"><i></i>Offline ready</span></span>
+      <span class="name">Kwame Mensah</span>
+    </span>
+    <button class="bell" aria-label="Notifications">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6Z" stroke="#115740" stroke-width="2" stroke-linejoin="round"/><path d="M10 20a2 2 0 0 0 4 0" stroke="#115740" stroke-width="2" stroke-linecap="round"/></svg>
+      <span class="dot"></span>
+    </button>
+  </header>
+
+  <section class="weather">
+    <div class="place">KUMASI · GHANA</div>
+    <div class="date">Friday, 4 December 2026</div>
+    <div class="temp-row">
+      <span class="temp">31°C</span>
+      <span class="cond">Sunny intervals</span>
+      <span class="wx-ic"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="4" stroke="#e8b93b" stroke-width="2"/><path d="M9 1v2M1 9h2M4.2 4.2l1.4 1.4M13.8 4.2l-1.4 1.4" stroke="#e8b93b" stroke-width="2" stroke-linecap="round"/><path d="M9 17h9a3 3 0 0 0 .5-5.96A4.5 4.5 0 0 0 10 13.5 3 3 0 0 0 9 17Z" fill="#e8b93b"/></svg></span>
+    </div>
+    <div class="chips"><span class="wchip">Wind · 12 km/h</span><span class="wchip">Rain · 0.0 mm today</span></div>
+    <div class="note">Sample weather — live forecasts come with the next update.</div>
+  </section>
+
+  <section class="card" style="margin-top:16px">
+    <div class="mp-head"><span class="t">TODAY'S MARKET PRICES</span><span class="pill">Accra · Makola</span></div>
+    <div class="mp-row"><span class="item">Maize</span><span class="amt">₵700.00</span><span class="unit">/ 100 kg bag</span></div>
+    <div class="mp-row"><span class="item">Catfish</span><span class="amt">₵60.00</span><span class="unit">/ kg</span></div>
+    <div class="mp-row"><span class="item">Tilapia</span><span class="amt">₵50.00</span><span class="unit">/ kg</span></div>
+    <div class="mp-note">Sample prices — for demonstration. Live prices come with the next update.</div>
+  </section>
+
+  <div class="tiles2">
+    <div class="tile"><div class="lab">Earned</div><div class="val">₵27,430.00</div></div>
+    <div class="tile"><div class="lab">Spent</div><div class="val">₵4,660.00</div></div>
+    <div class="tile dark"><div class="lab">Profit</div><div class="val">₵22,770.00</div></div>
+    <div class="tile"><div class="lab">Owed to you</div><div class="val gold">₵2,530.00</div></div>
+  </div>
+
+  <div class="qa">
+    <button class="gold"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 7v10M15.5 9.5c-.7-1-2-1.5-3.5-1.5-2 0-3.5 1-3.5 2.4 0 3.2 7 1.6 7 4.6 0 1.4-1.5 2.4-3.5 2.4-1.5 0-2.8-.5-3.5-1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Sell</button>
+    <button><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>Add</button>
+    <button><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3h8l4 4v14H7Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 12h6M10 16h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Invoice</button>
+    <button><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3.5 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Reminder</button>
+  </div>
+
+  <div class="sec-label">Reminders</div>
+  <section class="card card-tight">
+    <div class="row">
+      <div class="grow"><div class="title">Feeding. Feed Pond 2 (Catfish)</div></div>
+      <span class="date-chip">4 Dec 2026</span>
+      <button class="done-btn" aria-label="Mark done"><span class="ring"></span></button>
+    </div>
+    <div class="row">
+      <div class="grow"><div class="title">Feeding. Feed Pond 3 (Tilapia)</div></div>
+      <span class="date-chip">4 Dec 2026</span>
+      <button class="done-btn" aria-label="Mark done"><span class="ring"></span></button>
+    </div>
+    <div class="row">
+      <div class="grow"><div class="title">Low stock. Catfish feed is running low (40 kg left)</div></div>
+      <span class="date-chip">4 Dec 2026</span>
+      <button class="done-btn" aria-label="Mark done"><span class="ring"></span></button>
+    </div>
+    <div class="row">
+      <div class="grow"><div class="title">Reminder. Vaccinate the goats</div></div>
+      <span class="date-chip">6 Dec 2026</span>
+      <button class="done-btn" aria-label="Mark done"><span class="ring"></span></button>
+    </div>
+    <div class="row">
+      <div class="grow"><div class="title">Reminder. Harvest the pepper in Back field</div></div>
+      <span class="date-chip">20 Dec 2026</span>
+      <button class="done-btn" aria-label="Mark done"><span class="ring"></span></button>
+    </div>
+    <div class="card-foot"><span>Show all 14 reminders · 1 done</span>
+      <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+  </section>
+
+  <div class="sec-label">My farm at a glance</div>
+  <div class="glance">
+    <div class="tile"><div class="val">144 animals</div><div class="sub2">Cattle, goats, sheep, pigs &amp; poultry</div></div>
+    <div class="tile"><div class="val">3,880 fish</div><div class="sub2">12 ponds · catfish &amp; tilapia</div></div>
+    <div class="tile"><div class="val">12 plots</div><div class="sub2">Maize · Cassava · Yam · Plantain · Groundnut</div></div>
+    <div class="tile"><div class="val">16 items</div><div class="sub2">2 running low</div></div>
+  </div>
+
+  <p class="proto-note">Prototype — Home in the new direction. The reminders list is capped at 5 with a "Show all" footer (the completed reminder is counted, not listed struck-through at the top); the Done control is a 44&nbsp;px circular tap target; at-a-glance tiles wrap fully with no ellipsis; the tab bar's active state is a soft-green wash.</p>
+</div>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#" class="active"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-6v-6h-4v6H4Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Home</a>
+  <a href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2" stroke="currentColor" stroke-width="2"/><path d="M9 9h6M9 13h6M9 17h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>My Farm</a>
+  <a href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Stock</a>
+  <a href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 7v10M15.5 9.5c-.7-1-2-1.5-3.5-1.5-2 0-3.5 1-3.5 2.4 0 3.2 7 1.6 7 4.6 0 1.4-1.5 2.4-3.5 2.4-1.5 0-2.8-.5-3.5-1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Money</a>
+  <a href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Profile</a>
+</nav>
+</body>
+</html>
