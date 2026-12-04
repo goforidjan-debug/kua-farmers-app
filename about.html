@@ -22,7 +22,7 @@
         --gold-grad:linear-gradient(90deg,#c9971c,#e8b93b);
         --green-soft:#eef5f1;
         --green-line:#d7e6dd;
-        --gold:#D4AF37;
+        --gold:#c9971c;
         --gold-dark:#a8841f;
         --gold-soft:#faf3dc;
         --ink:#14231c;
@@ -41,7 +41,7 @@
         line-height:1.6;
         -webkit-font-smoothing:antialiased;
       }
-      h1,h2,h3{font-family:"Archivo",system-ui,sans-serif;line-height:1.12;margin:0;color:var(--green);}
+      h1,h2,h3{font-family:"Archivo",system-ui,sans-serif;line-height:1.12;margin:0;color:var(--green);text-wrap:balance;}
       p{margin:0;}
       a{color:var(--green);}
       img{max-width:100%;display:block;}
@@ -143,7 +143,8 @@
       section.block.alt{background:var(--green-soft);}
       .sec-head{max-width:640px;margin-bottom:44px;}
       .sec-head h2{font-size:clamp(28px,3.6vw,38px);font-weight:800;margin-bottom:12px;}
-      .sec-head p{color:var(--muted);font-size:17.5px;}
+      .sec-head p{color:var(--muted);font-size:17.5px;max-width:68ch;}
+      .eyebrow{display:block;font-weight:800;letter-spacing:.06em;font-size:13.5px;color:var(--gold);text-transform:uppercase;margin-bottom:12px;}
 
       /* features */
       .features{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;}
@@ -169,7 +170,7 @@
         background:var(--gold-grad);width:38px;height:38px;border-radius:50%;
         display:flex;align-items:center;justify-content:center;margin-bottom:18px;
       }
-      .step h3{color:#fff;font-size:20px;font-weight:800;margin-bottom:8px;}
+      .step h3{color:#fff;font-size:19px;font-weight:800;margin-bottom:8px;}
       .step p{color:#cfe0d6;font-size:15.5px;}
       @media (max-width:820px){ .steps{grid-template-columns:1fr;} }
 
@@ -194,7 +195,7 @@
       .plan-chev{flex:none;margin-left:auto;color:var(--green);transition:transform .2s ease;}
       .plan[open ] .plan-chev{transform:rotate(180deg);}
       .plan-body{display:flex;flex-direction:column;flex:1;padding-top:10px;}
-      .pay-note{margin-top:22px;max-width:860px;background:var(--gold-soft);border:1px solid #eadfae;border-radius:var(--radius);padding:18px 22px;font-size:15.5px;color:#5c4a08;}
+      .pay-note{margin-top:22px;max-width:68ch;background:var(--gold-soft);border:1px solid #eadfae;border-radius:var(--radius);padding:18px 22px;font-size:15.5px;color:#5c4a08;}
       .pay-note strong{color:var(--green);}
       @media (max-width:1000px){ .plans{grid-template-columns:1fr 1fr;} }
       @media (max-width:700px){ .plans{grid-template-columns:1fr;} }
@@ -209,7 +210,7 @@
       .faq summary::-webkit-details-marker{display:none;}
       .faq summary .chev{flex:none;transition:transform .2s ease;}
       .faq details[open ] summary .chev{transform:rotate(180deg);}
-      .faq details p{color:var(--muted);padding:0 0 20px;font-size:16px;}
+      .faq details p{color:var(--muted);padding:0 0 20px;font-size:16px;max-width:68ch;}
 
       /* final CTA */
       .final{background:var(--green-grad);color:#fff;text-align:center;}
@@ -289,6 +290,7 @@
           <a class="navlink" href="/#pricing">Pricing</a>
           <a class="navlink" href="/#faq">FAQ</a>
           <a class="navlink" href="/about.html" aria-current="page">About</a>
+          <a class="navlink" href="/partner.html">Partner With Kua</a>
           <a class="btn btn-green" href="https://kuafarmersapp.com/app/">Open the app</a>
         </nav>
       </div>
