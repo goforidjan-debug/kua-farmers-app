@@ -12,8 +12,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <style>
       :root{
-        --green:#092b1d;
+        --green:#115740;
+        --green-dark:#092b1d;
         --green-2:#0e3d29;
+        --green-grad:linear-gradient(135deg,#092b1d 0%,#115740 100%);
+        --green-grad-btn:linear-gradient(90deg,#092b1d 0%,#115740 100%);
+        --gold-grad:linear-gradient(90deg,#c9971c,#e8b93b);
         --green-soft:#eef5f1;
         --green-line:#d7e6dd;
         --gold:#D4AF37;
@@ -49,10 +53,10 @@
         text-decoration:none;border:2px solid transparent;cursor:pointer;
         transition:background .15s ease,border-color .15s ease,color .15s ease;
       }
-      .btn-gold{background:var(--gold);color:var(--green);}
-      .btn-gold:hover{background:#c29e2b;}
-      .btn-green{background:var(--green);color:#fff;}
-      .btn-green:hover{background:var(--green-2);}
+      .btn-gold{background:var(--gold-grad);color:var(--green);}
+      .btn-gold:hover{background:linear-gradient(90deg,#a8841f,#c9971c);}
+      .btn-green{background:var(--green-grad-btn);color:#fff;}
+      .btn-green:hover{background:linear-gradient(90deg,#06231a,#0e3d29);}
       .btn-outline{background:#fff;border-color:var(--green);color:var(--green);}
       .btn-outline:hover{background:var(--green-soft);}
       .btn-white{background:#fff;color:var(--green);}
@@ -83,7 +87,7 @@
       }
 
       /* ---------- Hero ---------- */
-      .hero{background:var(--green);color:#fff;overflow:hidden;}
+      .hero{background:var(--green-grad);color:#fff;overflow:hidden;}
       .hero-in{
         display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;
         padding-top:64px;padding-bottom:72px;
@@ -102,40 +106,40 @@
       .hero-points span{display:inline-flex;align-items:center;gap:8px;}
       .hero-points svg{flex:none;}
 
-      /* phone mock — Samsung Galaxy S26 */
+      /* hero phone — Godwin's own iPhone screenshot, used as sent */
       .phone-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;}
       .phone-caption{color:#cfe0d6;font-size:15px;font-weight:600;text-align:center;max-width:32em;}
-      .phone{
-        position:relative;width:min(320px,86vw);
-        background:linear-gradient(160deg,#3a3f45 0%,#17191c 22%,#26292e 55%,#101214 100%);
-        border-radius:46px;padding:9px;
-        box-shadow:0 30px 60px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.14);
+      .phone-img{
+        width:min(320px,86vw);height:auto;display:block;
+        filter:drop-shadow(0 30px 60px rgba(0,0,0,.45));
         transform:rotate(2deg);
       }
-      /* side keys — power and volume rocker on the right edge */
-      .phone .key{
-        position:absolute;right:-3px;width:3px;border-radius:0 2px 2px 0;
-        background:linear-gradient(90deg,#101214,#3a3f45);
-      }
-      .phone .key-power{top:150px;height:52px;}
-      .phone .key-vol{top:216px;height:92px;}
-      .phone-screen{
-        position:relative;background:#000;border-radius:38px;overflow:hidden;
-        aspect-ratio:1016/2048;
-      }
-      .phone-screen img{
-        width:100%;height:100%;object-fit:cover;object-position:top center;display:block;
-      }
-      /* centered punch-hole selfie camera */
-      .phone .cam{
-        position:absolute;top:12px;left:50%;transform:translateX(-50%);
-        width:13px;height:13px;border-radius:50%;z-index:2;
-        background:radial-gradient(circle at 38% 35%,#2e4a66 0 2px,#0b1520 4px,#000 70%);
-        box-shadow:0 0 0 2px rgba(0,0,0,.55),inset 0 0 2px rgba(255,255,255,.25);
-      }
       @media (max-width:880px){
-        .hero-in{grid-template-columns:1fr;padding-top:44px;padding-bottom:120px;gap:40px;}
-        .phone{transform:none;}
+        .hero-in{grid-template-columns:1fr;padding-top:44px;padding-bottom:48px;gap:40px;}
+        .phone-img{transform:none;}
+      }
+
+      /* farmers photo band — fades into the green hero */
+      .hero-farmers{
+        position:relative;
+        max-width:880px;
+        margin:0 auto;
+        padding:0 0 56px;
+      }
+      .hero-farmers img{
+        width:100%;height:auto;display:block;
+        -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12%,#000 86%,transparent 100%),linear-gradient(to right,transparent 0,#000 9%,#000 91%,transparent 100%);
+        -webkit-mask-composite:source-in;
+        mask-image:linear-gradient(to bottom,transparent 0,#000 12%,#000 86%,transparent 100%),linear-gradient(to right,transparent 0,#000 9%,#000 91%,transparent 100%);
+        mask-composite:intersect;
+      }
+      /* green-dominant blend — the diagonal hero gradient washes over the
+         whole photo, with a stronger melt at top and bottom */
+      .hero-farmers::after{
+        content:"";position:absolute;inset:0 0 56px 0;pointer-events:none;
+        background:
+          linear-gradient(to bottom,rgba(9,43,29,.75),rgba(9,43,29,0) 22%,rgba(9,43,29,0) 70%,rgba(17,87,64,.7)),
+          linear-gradient(135deg,rgba(9,43,29,.55) 0%,rgba(17,87,64,.5) 100%);
       }
 
       /* ---------- Ghana strip ---------- */
@@ -160,7 +164,7 @@
       }
       section.alt .feature{border-color:#cfe0d5;}
       .feature .icon{
-        width:52px;height:52px;border-radius:12px;background:var(--green);
+        width:52px;height:52px;border-radius:12px;background:var(--green-grad-btn);
         display:flex;align-items:center;justify-content:center;margin-bottom:16px;
       }
       .feature h3{font-size:19px;font-weight:800;margin-bottom:8px;}
@@ -170,10 +174,10 @@
 
       /* steps */
       .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;}
-      .step{background:var(--green);border-radius:var(--radius);padding:30px 26px;color:#fff;}
+      .step{background:var(--green-grad);border-radius:var(--radius);padding:30px 26px;color:#fff;}
       .step .num{
         font-family:"Archivo",sans-serif;font-weight:900;font-size:15px;color:var(--green);
-        background:var(--gold);width:38px;height:38px;border-radius:50%;
+        background:var(--gold-grad);width:38px;height:38px;border-radius:50%;
         display:flex;align-items:center;justify-content:center;margin-bottom:18px;
       }
       .step h3{color:#fff;font-size:20px;font-weight:800;margin-bottom:8px;}
@@ -183,7 +187,7 @@
       /* pricing */
       .plans{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:860px;}
       .plan{border:1px solid var(--green-line);border-radius:var(--radius);padding:32px 30px;background:#fff;display:flex;flex-direction:column;}
-      .plan.pro{background:var(--green);color:#fff;border-color:var(--green);}
+      .plan.pro{background:var(--green-grad);color:#fff;border-color:var(--green);}
       .plan .plan-name{font-family:"Archivo",sans-serif;font-weight:800;font-size:15px;letter-spacing:.07em;text-transform:uppercase;}
       .plan .price{font-family:"Archivo",sans-serif;font-weight:900;font-size:44px;margin:12px 0 2px;color:var(--green);}
       .plan.pro .price{color:#fff;}
@@ -194,7 +198,7 @@
       .plan li svg{flex:none;margin-top:3px;}
       .plan .btn{margin-top:auto;}
       .plan .tag{
-        align-self:flex-start;background:var(--gold);color:var(--green);
+        align-self:flex-start;background:var(--gold-grad);color:var(--green);
         font-size:12.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
         padding:5px 12px;border-radius:999px;margin-bottom:16px;
       }
@@ -215,7 +219,7 @@
       .faq details p{color:var(--muted);padding:0 0 20px;font-size:16px;}
 
       /* final CTA */
-      .final{background:var(--green);color:#fff;text-align:center;}
+      .final{background:var(--green-grad);color:#fff;text-align:center;}
       .final h2{color:#fff;font-size:clamp(28px,4vw,40px);font-weight:900;margin-bottom:14px;}
       .final p{color:#cfe0d6;max-width:34em;margin:0 auto 30px;font-size:17.5px;}
       .final .hero-cta{justify-content:center;}
@@ -224,7 +228,7 @@
       .final .contact-line a:hover{text-decoration:underline;}
 
       /* footer */
-      footer{background:var(--green);color:#bcd2c4;border-top:1px solid rgba(212,175,55,.35);}
+      footer{background:var(--green-grad);color:#bcd2c4;border-top:1px solid rgba(212,175,55,.35);}
       .foot-in{display:flex;flex-wrap:wrap;gap:18px 34px;align-items:center;padding-top:28px;padding-bottom:34px;font-size:14.5px;}
       .foot-in .brand-name{color:#fff;}
       .foot-in .brand-name small{color:#bcd2c4;}
@@ -303,17 +307,13 @@
             </div>
           </div>
           <div class="phone-stage">
-            <div class="phone" role="img" aria-label="A Samsung Galaxy S26 showing the Kua Farmers App home screen — today's weather for Accra, Ghana, with the three-day forecast, and today's market prices for maize and catfish">
-              <span class="key key-power" aria-hidden="true"></span>
-              <span class="key key-vol" aria-hidden="true"></span>
-              <div class="phone-screen">
-                <img src="assets/app-home.jpg" alt="" width="1016" height="2048" />
-                <span class="cam" aria-hidden="true"></span>
-              </div>
-            </div>
+            <img class="phone-img" src="assets/iphone-kua-home.png" alt="An iPhone showing the Kua Farmers App home screen — today's weather for Accra, Ghana, with the three-day forecast, and today's market prices for maize and catfish" width="1200" height="2460" />
             <p class="phone-caption">Sample prices — live prices coming soon</p>
           </div>
         </div>
+        <figure class="hero-farmers">
+          <img src="assets/farmers-hero.jpg" alt="Farmers using the Kua Farmers App — a cattle farmer at his pens, a maize farmer in her field, a fish farmer at his pond, and a vegetable farmer in her garden, each holding a phone showing the app" width="1600" height="1067" />
+        </figure>
       </section>
 
       <!-- Ghana launch note -->
@@ -449,7 +449,7 @@
               <span class="tag">For growing farms</span>
               <div class="plan-name" style="color:var(--gold);">Kua Pro</div>
               <div class="price">$2.99</div>
-              <div class="per">Per month, paid with PayPal — cancel anytime from your PayPal account</div>
+              <div class="per">Per month — or $29.99 a year (save $5.89). Paid with PayPal; cancel anytime from your PayPal account</div>
               <ul>
                 <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#D4AF37" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Unlimited animals — no 15-animal limit</li>
                 <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#D4AF37" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything in Free — QR tags, ponds, crops, cash book, stock, sales and invoices</li>
@@ -459,7 +459,7 @@
             </div>
           </div>
           <div class="pay-note">
-            <strong>Pay with PayPal.</strong> Kua Pro is $2.99 a month, paid through PayPal. In the app, tap Upgrade and pay with PayPal — you can cancel anytime from your PayPal account. The Free plan is fully open today, no payment needed.
+            <strong>Pay with PayPal.</strong> Kua Pro is $2.99 a month or $29.99 a year, paid through PayPal. In the app, tap Upgrade and pay with PayPal — you can cancel anytime from your PayPal account. The Free plan is fully open today, no payment needed.
           </div>
         </div>
       </section>
@@ -472,23 +472,23 @@
           </div>
           <div class="faq">
             <details>
-              <summary>Does it work on any phone?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9l7 7 7-7" stroke="#092b1d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+              <summary>Does it work on any phone?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9l7 7 7-7" stroke="#115740" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
               <p>Yes. Kua is a web app — it opens in your phone's browser, so there is nothing to download and it works on any phone that can browse the web.</p>
             </details>
             <details>
-              <summary>Does it work offline?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9l7 7 7-7" stroke="#092b1d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+              <summary>Does it work offline?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9l7 7 7-7" stroke="#115740" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
               <p>Yes. After the first load, Kua keeps working without internet — out on the farm, in the market, wherever you are.</p>
             </details>
             <details>
-              <summary>Where is my data?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9l7 7 7-7" stroke="#092b1d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+              <summary>Where is my data?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9l7 7 7-7" stroke="#115740" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
               <p>Your farm records stay on your phone. They are your records, kept on your own device.</p>
             </details>
             <details>
-              <summary>How do I pay for Kua Pro?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9l7 7 7-7" stroke="#092b1d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
-              <p>In the app, tap Upgrade and pay $2.99 a month with PayPal. You can cancel anytime from your PayPal account.</p>
+              <summary>How do I pay for Kua Pro?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9l7 7 7-7" stroke="#115740" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+              <p>In the app, tap Upgrade and pay $2.99 a month or $29.99 a year with PayPal. You can cancel anytime from your PayPal account.</p>
             </details>
             <details>
-              <summary>Is Kua in the Play Store?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9l7 7 7-7" stroke="#092b1d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+              <summary>Is Kua in the Play Store?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9l7 7 7-7" stroke="#115740" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
               <p>Not yet — and you do not need one. Kua runs as a web app: open it in your browser and add it to your home screen if you like, and it works just like an app.</p>
             </details>
           </div>
