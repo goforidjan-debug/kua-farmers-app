@@ -401,9 +401,20 @@ a.settings-row { text-decoration: none; }
 .plan-choice-btn.is-active { border-color: var(--gold); background: var(--gold-soft); }
 /* ---- upgrade sheet tier list: Free / Pro / Commercial ---- */
 .tier-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 4px; }
-.tier-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 12px; background: #fff; }
+/* Each tier is a drop-down: a header button (name + price + tags +
+   chevron) and a body that holds the full details. Only one body is
+   open at a time; the open one turns its chevron upside down. */
+.tier-row { border: 1.5px solid var(--line); border-radius: 14px; background: #fff; overflow: hidden; }
 .tier-row.is-current { border-color: var(--gold); background: var(--gold-soft); }
+.tier-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; background: none; border: 0; cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.tier-head-text { flex: 1; min-width: 0; }
+.tier-head-text .tier-name, .tier-head-text .tier-price { display: block; }
 .tier-name { font-weight: 800; color: var(--green); }
+.tier-price { font-size: .85rem; color: var(--muted); margin-top: 2px; }
+.tier-chev { flex: none; color: var(--green); transition: transform .2s ease; }
+.tier-row.is-open .tier-chev { transform: rotate(180deg); }
+.tier-body { padding: 0 12px 12px; }
+.tier-body .tier-desc { margin-top: 0; }
 .tier-desc { font-size: .85rem; color: var(--muted); margin-top: 2px; }
 .tier-tag { flex: none; font-size: .75rem; font-weight: 800; color: #000; background: var(--gold-grad); border-radius: 999px; padding: 4px 10px; }
 .tier-rec { flex: none; font-size: .75rem; font-weight: 800; color: var(--green); background: #e3f0e8; border: 1.5px solid var(--green); border-radius: 999px; padding: 4px 10px; }

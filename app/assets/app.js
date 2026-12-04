@@ -1108,7 +1108,7 @@ function openSheet(id) {
   $(id).hidden = false;
   $('sheetBackdrop').hidden = false;
   document.body.style.overflow = 'hidden';
-  if (id === 'sheet-upgrade') { renderUpgradeSheet(); }
+  if (id === 'sheet-upgrade') { upgradeOpenTier = null; renderUpgradeSheet(); }
 }
 function closeSheets() {
   if (openSheetId) { $(openSheetId).hidden = true; openSheetId = null; }
@@ -2013,6 +2013,18 @@ function renderPayPalButtonCommercialYearly() {
    shows only before the trial has ever been used — after that, never
    again, even once it expires. */
 var upgradeBilling = { small: 'monthly', farm: 'monthly', commercial: 'monthly' };
+/* Accordion: which tier's drop-down is open in the upgrade sheet.
+   null means "use the default" — the farmer's current plan, or the
+   tier their farm needs when they have outgrown their plan. '' (empty)
+   means "all closed" — set when the farmer taps the open tier's
+   header again. Tapping a tier's header opens it and closes the
+   others. Kept across re-renders (e.g. Monthly / Yearly switches)
+   and reset each time the sheet opens. */
+var upgradeOpenTier = null;
+function setUpgradeOpenTier(tier) {
+  upgradeOpenTier = (upgradeOpenTier === tier) ? '' : tier;
+  renderUpgradeSheet();
+}
 function renderUpgradeSheet() {
   var req = requiredTier();
   var curRank = tierRank(state.plan);
@@ -2035,14 +2047,30 @@ function renderUpgradeSheet() {
       : state.plan === 'small' ? 'You are on Small — rabbits and poultry up to 50 birds, and up to 5 acres of crops.'
       : trialActive() ? 'Your free trial gives you full access for ' + trialLabel() + '. Everything else stays the same — your records, stock and cash book are already yours.'
       : 'Your free plan includes 15 animals, 1 poultry flock and 1 pond — but no crop plots. Crops start on Small. Everything else stays the same — your records, stock and cash book are already yours.';
+  /* Accordion: one tier's drop-down open at a time. A fresh open
+     starts on the farmer's current plan — or the tier their farm
+     needs, when they have outgrown their plan. */
+  var defOpen = (tierRank(req) > curRank && !trialActive()) ? req : state.plan;
+  if (upgradeOpenTier === null) upgradeOpenTier = defOpen;
+  [['free', 'tierFreeRow', 'tierHead-free', 'tierFreeBody'],
+   ['small', 'tierSmallRow', 'tierHead-small', 'tierSmallBody'],
+   ['farm', 'tierFarmRow', 'tierHead-farm', 'tierFarmBody'],
+   ['commercial', 'tierCommercialRow', 'tierHead-commercial', 'tierCommercialBody']].forEach(function (row) {
+    var open = upgradeOpenTier === row[0];
+    $(row[1]).classList.toggle('is-open', open);
+    $(row[2]).setAttribute('aria-expanded', open ? 'true' : 'false');
+    $(row[3]).hidden = !open;
+  });
   /* Buy areas, one per paid tier, each with its own Monthly / Yearly
-     choice. A tier's buy area shows only to farmers below it. */
-  renderTierBuy('small', tierRank(state.plan) < 1, PAYPAL_PLAN_ID_SMALL, PAYPAL_PLAN_ID_SMALL_YEARLY,
-    renderPayPalButtonSmall, renderPayPalButtonSmallYearly);
-  renderTierBuy('farm', tierRank(state.plan) < 2, PAYPAL_PLAN_ID, PAYPAL_PLAN_ID_YEARLY,
-    renderPayPalButton, renderPayPalButtonYearly);
-  renderTierBuy('commercial', tierRank(state.plan) < 3, PAYPAL_PLAN_ID_COMMERCIAL, PAYPAL_PLAN_ID_COMMERCIAL_YEARLY,
-    renderPayPalButtonCommercial, renderPayPalButtonCommercialYearly);
+     choice. A tier's buy area shows only to farmers below it — and
+     only mounts while its drop-down is open: a PayPal button rendered
+     into a hidden section comes out broken and never retries. */
+  [['small', 1, PAYPAL_PLAN_ID_SMALL, PAYPAL_PLAN_ID_SMALL_YEARLY, renderPayPalButtonSmall, renderPayPalButtonSmallYearly],
+   ['farm', 2, PAYPAL_PLAN_ID, PAYPAL_PLAN_ID_YEARLY, renderPayPalButton, renderPayPalButtonYearly],
+   ['commercial', 3, PAYPAL_PLAN_ID_COMMERCIAL, PAYPAL_PLAN_ID_COMMERCIAL_YEARLY, renderPayPalButtonCommercial, renderPayPalButtonCommercialYearly]].forEach(function (b) {
+    if (upgradeOpenTier === b[0]) renderTierBuy(b[0], tierRank(state.plan) < b[1], b[2], b[3], b[4], b[5]);
+    else $('tierBuy-' + b[0]).hidden = true;
+  });
   $('trialBtn').hidden = !(state.plan === 'free' && !state.trialUsed);
 }
 /* One tier's buy area: hides the whole area when the farmer is
@@ -3276,6 +3304,9 @@ function wireButtons() {
   });
   $('upgradeBtn').addEventListener('click', function () { openSheet('sheet-upgrade'); });
   $('trialBtn').addEventListener('click', startFreeTrial);
+  ['free', 'small', 'farm', 'commercial'].forEach(function (tier) {
+    $('tierHead-' + tier).addEventListener('click', function () { setUpgradeOpenTier(tier); });
+  });
   ['small', 'farm', 'commercial'].forEach(function (tier) {
     $('tierMonthlyBtn-' + tier).addEventListener('click', function () { setUpgradeBilling(tier, 'monthly'); });
     $('tierYearlyBtn-' + tier).addEventListener('click', function () { setUpgradeBilling(tier, 'yearly'); });
