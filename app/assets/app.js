@@ -1466,6 +1466,23 @@ function renderHome() {
   $('tileStockSub').textContent = state.stock.length ? lowCount + (lowCount === 1 ? ' running low' : ' running low') : 'No items yet';
 }
 
+/* ---- "Show more" on long lists (Money, Stock, My Farm) ----
+   Each long list shows its first 10 rows, with a quiet "Show more"
+   button revealing 10 more per tap. Nothing is deleted or reordered
+   — the full list is always a tap or two away. The counts are
+   view-only (kept in memory while the app is open, never saved);
+   they clamp safely if entries are added or deleted. */
+var SHOW_MORE_STEP = 10;
+var shownCount = {};
+function shownRows(key, total) {
+  return Math.min(shownCount[key] || SHOW_MORE_STEP, total);
+}
+function showMoreHtml(key, total) {
+  var shown = shownRows(key, total);
+  if (total <= shown) return '';
+  return '<button class="btn btn-ghost btn-block show-more" type="button" data-show-more="' + key + '">Show more (' + (total - shown) + ' more)</button>';
+}
+
 /* ---- records ---- */
 function renderRecords() {
   var c = farmCounts();
@@ -1479,7 +1496,7 @@ function renderRecords() {
           ? 'Small plan — ' + farmSummary() + '.'
           : c.individuals + ' of ' + FREE_ANIMAL_LIMIT + ' animals' + (c.flocks ? ' · ' + c.flocks + (c.flocks === 1 ? ' flock' : ' flocks') : '') + ' · ' + c.ponds + (c.ponds === 1 ? ' pond' : ' ponds') + ' on the Free plan.')));
   $('animalPlanNote').textContent = note;
-  $('animalList').innerHTML = state.animals.length ? state.animals.map(function (a) {
+  var animalRows = state.animals.map(function (a) {
     var vcount = (a.vaccinations || []).length;
     var age = animalAge(a);
     var w = latestWeight(a);
@@ -1491,8 +1508,10 @@ function renderRecords() {
       '<span class="row-sub">' + esc(a.species) + ' · ' + esc(a.sex) + (isPoultry(a.species) && animalCount(a) > 1 ? ' · ' + animalCount(a).toLocaleString('en-US') + ' birds' : '') + (age ? ' · ' + age : '') + '</span>' +
       '<span class="row-meta"><span class="pill">Tag ' + esc(a.tag) + '</span><span class="pill">' + vcount + ' vaccination' + (vcount === 1 ? '' : 's') + '</span>' + (w ? '<span class="pill pill-gold">' + fmtKg(w.kg) + ' kg</span>' : '') + '</span></span>' +
       '</button></li>';
-  }).join('') : '<li class="empty-note">No animals yet. Add your first animal to start its record.</li>';
-  $('pondList').innerHTML = state.ponds.length ? state.ponds.map(function (p) {
+  });
+  $('animalList').innerHTML = animalRows.length ? animalRows.slice(0, shownRows('animals', animalRows.length)).join('') : '<li class="empty-note">No animals yet. Add your first animal to start its record.</li>';
+  $('animalMore').innerHTML = showMoreHtml('animals', animalRows.length);
+  var pondRows = state.ponds.map(function (p) {
     var extras = [p.size || '', p.pondType || '', p.avgWeight ? 'Avg ' + p.avgWeight : ''].filter(function (x) { return x; }).join(' · ');
     return '<li><button class="row-card" type="button" data-open-pond="' + p.id + '">' +
       '<p class="row-title">' + esc(p.name) + '</p>' +
@@ -1501,8 +1520,10 @@ function renderRecords() {
       '<div class="row-meta"><span class="pill">' + esc(p.feed || 'Feeding not set') + '</span>' + (p.lastFed === todayStr() ? '<span class="pill">Fed today</span>' : '<span class="pill pill-gold">Feeding due</span>') + '</div>' +
       '</button><div class="row-actions"><button class="btn btn-ghost btn-small" type="button" data-pond-feed="' + p.id + '">Log feeding</button>' +
       '<button class="btn btn-primary btn-small" type="button" data-pond-sell="' + p.id + '">Sell fish</button></div></li>';
-  }).join('') : '<li class="empty-note">No ponds yet. Add your first pond to track stocking, feeding and harvest.</li>';
-  $('plotList').innerHTML = state.plots.length ? state.plots.map(function (pl) {
+  });
+  $('pondList').innerHTML = pondRows.length ? pondRows.slice(0, shownRows('ponds', pondRows.length)).join('') : '<li class="empty-note">No ponds yet. Add your first pond to track stocking, feeding and harvest.</li>';
+  $('pondMore').innerHTML = showMoreHtml('ponds', pondRows.length);
+  var plotRows = state.plots.map(function (pl) {
     var latest = (pl.notes && pl.notes.length) ? pl.notes[pl.notes.length - 1] : null;
     return '<li><button class="row-card" type="button" data-open-plot="' + pl.id + '">' +
       '<p class="row-title">' + esc(pl.name) + '</p>' +
@@ -1510,7 +1531,9 @@ function renderRecords() {
       (latest ? '<p class="row-note">' + esc(latest.text) + '</p>' : '') +
       '<div class="row-meta">' + (pl.stage ? '<span class="pill pill-gold">' + esc(pl.stage) + '</span>' : '') + (pl.harvestBy ? '<span class="pill">Harvest by ' + fmtDate(pl.harvestBy) + '</span>' : '<span class="pill">Growing</span>') + '</div>' +
       '</button></li>';
-  }).join('') : '<li class="empty-note">No crop plots yet. Add your first plot to track planting and harvest.</li>';
+  });
+  $('plotList').innerHTML = plotRows.length ? plotRows.slice(0, shownRows('plots', plotRows.length)).join('') : '<li class="empty-note">No crop plots yet. Add your first plot to track planting and harvest.</li>';
+  $('plotMore').innerHTML = showMoreHtml('plots', plotRows.length);
 }
 
 /* ---- stock ---- */
@@ -1525,9 +1548,17 @@ function renderStock() {
     banner.textContent = 'Running low: ' + low.map(function (s) { return s.name + ' (' + s.qty + ' ' + s.unit + ')'; }).join(', ') + '.';
   } else { banner.hidden = true; }
   var cats = ['Feed', 'Seed', 'Medicine', 'Tools', 'Produce'];
+  /* Long stock lists show their first 10 items (in the existing
+     category order), with "Show more" revealing 10 more. The
+     low-stock banner above is untouched — it always covers all items. */
+  var orderedStock = [];
+  cats.forEach(function (cat) {
+    state.stock.filter(function (s) { return s.category === cat; }).forEach(function (s) { orderedStock.push(s); });
+  });
+  var visibleStock = orderedStock.slice(0, shownRows('stock', orderedStock.length));
   var html = '';
   cats.forEach(function (cat) {
-    var items = state.stock.filter(function (s) { return s.category === cat; });
+    var items = visibleStock.filter(function (s) { return s.category === cat; });
     if (!items.length) return;
     html += '<li class="card" style="list-style:none"><p class="card-eyebrow">' + cat + '</p>';
     items.forEach(function (s) {
@@ -1550,6 +1581,7 @@ function renderStock() {
     html += '</li>';
   });
   $('stockList').innerHTML = html || '<li class="empty-note">No stock yet. Add feed, seed, medicine, tools or produce.</li>';
+  $('stockMore').innerHTML = showMoreHtml('stock', orderedStock.length);
 }
 
 /* ---- money ---- */
@@ -1587,21 +1619,25 @@ function renderMoney() {
   });
   state.expenses.forEach(function (e) { entries.push({ d: e.date, kind: 'expense', label: e.item, amount: -Math.abs(Number(e.amount) || 0) }); });
   entries.sort(function (a, b) { return (b.d || '').localeCompare(a.d || ''); });
-  $('cashList').innerHTML = entries.length ? entries.slice(0, 30).map(function (e) {
+  $('cashList').innerHTML = entries.length ? entries.slice(0, shownRows('cash', entries.length)).map(function (e) {
     var cls = e.amount >= 0 ? 'green' : '';
     return '<li><div style="display:flex;justify-content:space-between;gap:10px"><span>' + esc(e.label) + '<br><span style="color:var(--muted);font-size:.85rem">' + fmtDate(e.d) + '</span></span><strong class="' + cls + '" style="white-space:nowrap;flex-shrink:0">' + (e.amount >= 0 ? '+' : '-') + money(Math.abs(e.amount)) + '</strong></div></li>';
   }).join('') : '<li class="empty-note">Nothing yet. Record a sale or an expense and it shows here.</li>';
-  $('invoiceList').innerHTML = state.invoices.length ? state.invoices.slice().reverse().map(function (inv) {
+  $('cashMore').innerHTML = showMoreHtml('cash', entries.length);
+  var invoiceRows = state.invoices.slice().reverse();
+  $('invoiceList').innerHTML = invoiceRows.length ? invoiceRows.slice(0, shownRows('invoices', invoiceRows.length)).map(function (inv) {
     return '<li><button class="row-card" type="button" data-open-invoice="' + inv.id + '" style="border:0;padding:0">' +
       '<div style="display:flex;justify-content:space-between;gap:10px"><span><strong>' + esc(inv.number) + '</strong> — ' + esc(inv.buyer) + '<br><span style="color:var(--muted);font-size:.85rem">' + fmtDate(inv.date) + '</span></span>' +
       '<span style="text-align:right"><strong>' + money(inv.total) + '</strong><br>' + (inv.paid ? '<span class="pill">Paid</span>' : '<span class="pill pill-gold">Unpaid</span>') + '</span></div></button></li>';
   }).join('') : '<li class="empty-note">No invoices yet. Create one for a buyer and share it from here.</li>';
+  $('invoiceMore').innerHTML = showMoreHtml('invoices', invoiceRows.length);
   renderDebtors();
   renderReport();
 }
 /* ---- "Who owes you": one row per buyer with open credit, tap a
    buyer to see their credits and record a payment. Settled debts
    stay listed below, so the history is never lost. ---- */
+var settledOpen = false;
 function renderDebtors() {
   var debts = state.debts || [];
   var openByBuyer = {};
@@ -1629,11 +1665,17 @@ function renderDebtors() {
       '<strong class="green" style="white-space:nowrap">' + money(b.total) + '</strong></div></button></li>';
   }).join('') : '<li class="empty-note">Nobody owes you right now. Credit sales will appear here.</li>';
   var settledKeys = Object.keys(settledByBuyer).sort(function (a, b) { return settledByBuyer[b].total - settledByBuyer[a].total; });
+  /* Settled debts live in a closed drop-down (same pattern as the
+     pricing-tier drop-downs): the row shows the count, a tap opens
+     the full list. Nothing is deleted — the history stays. */
   $('debtorsSettled').innerHTML = settledKeys.length
-    ? '<p class="subhead">Settled</p><ul class="list-plain">' + settledKeys.map(function (k) {
+    ? '<div class="tier-row' + (settledOpen ? ' is-open' : '') + '"><button class="tier-head" type="button" data-settled-toggle aria-expanded="' + settledOpen + '" aria-controls="settledBody">' +
+      '<span class="tier-head-text"><span class="tier-name">Settled</span><span class="tier-price">' + settledKeys.length + (settledKeys.length === 1 ? ' buyer' : ' buyers') + ' · Paid in full</span></span>' +
+      '<svg class="tier-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+      '<div class="tier-body" id="settledBody"' + (settledOpen ? '' : ' hidden') + '><ul class="list-plain">' + settledKeys.map(function (k) {
       var b = settledByBuyer[k];
       return '<li><div style="display:flex;justify-content:space-between;gap:10px"><span>' + esc(b.display) + '<br><span style="color:var(--muted);font-size:.85rem">' + b.count + (b.count === 1 ? ' credit' : ' credits') + ' · Paid in full</span></span><strong style="white-space:nowrap">' + money(b.total) + '</strong></div></li>';
-    }).join('') + '</ul>'
+    }).join('') + '</ul></div></div>'
     : '';
 }
 function renderReport() {
@@ -2954,8 +2996,21 @@ function wireClicks() {
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-close]');
     if (t) { closeSheets(); return; }
-    var el = e.target.closest('[data-open-animal],[data-open-pond],[data-open-plot],[data-open-invoice],[data-open-debtor],[data-stock-inc],[data-stock-dec],[data-stock-edit],[data-stock-del],[data-stock-sell],[data-done-reminder],[data-inv-share],[data-inv-download],[data-inv-print],[data-inv-paid],[data-inv-del],[data-pond-feed],[data-pond-sell]');
+    var el = e.target.closest('[data-open-animal],[data-open-pond],[data-open-plot],[data-open-invoice],[data-open-debtor],[data-stock-inc],[data-stock-dec],[data-stock-edit],[data-stock-del],[data-stock-sell],[data-done-reminder],[data-inv-share],[data-inv-download],[data-inv-print],[data-inv-paid],[data-inv-del],[data-pond-feed],[data-pond-sell],[data-show-more],[data-settled-toggle]');
     if (!el) return;
+    if (el.hasAttribute('data-show-more')) {
+      var moreKey = el.getAttribute('data-show-more');
+      shownCount[moreKey] = (shownCount[moreKey] || SHOW_MORE_STEP) + SHOW_MORE_STEP;
+      if (moreKey === 'cash' || moreKey === 'invoices') renderMoney();
+      else if (moreKey === 'stock') renderStock();
+      else renderRecords();
+      return;
+    }
+    if (el.hasAttribute('data-settled-toggle')) {
+      settledOpen = !settledOpen;
+      renderDebtors();
+      return;
+    }
     var id;
     if (el.hasAttribute('data-open-animal')) { openAnimalDetail(el.getAttribute('data-open-animal')); return; }
     if (el.hasAttribute('data-open-debtor')) { openDebtor(el.getAttribute('data-open-debtor')); return; }

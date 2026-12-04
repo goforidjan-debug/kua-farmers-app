@@ -419,6 +419,12 @@ a.settings-row { text-decoration: none; }
 .tier-desc { font-size: .85rem; color: var(--muted); margin-top: 2px; }
 .tier-tag { flex: none; font-size: .75rem; font-weight: 800; color: #000; background: var(--gold-grad); border-radius: 999px; padding: 4px 10px; }
 .tier-rec { flex: none; font-size: .75rem; font-weight: 800; color: var(--green); background: #e3f0e8; border: 1.5px solid var(--green); border-radius: 999px; padding: 4px 10px; }
+/* ---- "Show more" on long lists (Money, Stock, My Farm) ----
+   A quiet ghost button under the first 10 rows; the Settled
+   drop-down reuses the tier-row pattern, so it matches the
+   pricing tiers exactly. */
+.show-more { margin-top: 10px; }
+#debtorsSettled .tier-row { margin-top: 12px; }
 #trialBtn { margin-top: 14px; }
 .invoice-total { font-size: 1.1rem; color: var(--green); }
 .kv { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
