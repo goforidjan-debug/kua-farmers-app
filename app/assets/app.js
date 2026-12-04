@@ -615,7 +615,7 @@ function blankState() {
     profile: { name: '', farm: '', country: '', region: '', town: '', logo: '' },
     types: [],
     animals: [], ponds: [], plots: [], stock: [],
-    sales: [], expenses: [], invoices: [],
+    sales: [], expenses: [], invoices: [], debts: [],
     reminders: [],
     plan: 'free',
     subscriptionId: '',
@@ -636,7 +636,7 @@ function mergeState(parsed) {
     if (parsed[k] !== undefined) fresh[k] = parsed[k];
   });
   if (parsed.profile) fresh.profile = Object.assign(blankState().profile, parsed.profile);
-  ['animals', 'ponds', 'plots', 'stock', 'sales', 'expenses', 'invoices', 'reminders', 'types'].forEach(function (k) {
+  ['animals', 'ponds', 'plots', 'stock', 'sales', 'expenses', 'invoices', 'debts', 'reminders', 'types'].forEach(function (k) {
     if (!Array.isArray(fresh[k])) fresh[k] = [];
   });
   return fresh;
@@ -752,6 +752,111 @@ function moneyTotals() {
   state.sales.forEach(function (s) { earned += Number(s.total) || 0; });
   state.expenses.forEach(function (e) { spent += Number(e.amount) || 0; });
   return { earned: earned, spent: spent, profit: earned - spent };
+}
+
+/* ---- weight: format a kg value with at most 2 decimals, e.g. 245, 245.5 ---- */
+function fmtKg(n) {
+  var v = Number(n) || 0;
+  return (Math.round(v * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+/* Latest weigh-in of an animal: the entry with the newest date; if
+   several share that date, the last one recorded wins. Missing
+   weights (animals saved before this feature) count as none. */
+function latestWeight(a) {
+  var ws = (a && a.weights) || [];
+  if (!ws.length) return null;
+  var best = ws[0];
+  for (var i = 1; i < ws.length; i++) {
+    if (ws[i].date >= best.date) best = ws[i];
+  }
+  return best;
+}
+/* Weigh-ins sorted oldest first (date, then the order recorded), so
+   the first entry is the starting weight and the last is current. */
+function weightsSorted(a) {
+  var indexed = ((a && a.weights) || []).map(function (w, i) { return { w: w, i: i }; });
+  indexed.sort(function (x, y) {
+    var d = (x.w.date || '').localeCompare(y.w.date || '');
+    return d !== 0 ? d : x.i - y.i;
+  });
+  return indexed.map(function (x) { return x.w; });
+}
+
+/* ---- credit ledger ("Who owes you") ----
+   A debt is one credit sale: { id, buyer, amount, paidAmount, date,
+   saleRef, invoiceNo }. What a buyer still owes is amount minus
+   paidAmount. A debt never disappears when it is settled — it moves
+   to the Settled list, so the history stays. */
+function debtRemaining(d) {
+  return Math.max(0, Math.round(((Number(d.amount) || 0) - (Number(d.paidAmount) || 0)) * 100) / 100);
+}
+function totalOwed() {
+  var t = 0;
+  (state.debts || []).forEach(function (d) { t += debtRemaining(d); });
+  return Math.round(t * 100) / 100;
+}
+function debtBuyerKey(name) { return String(name || '').trim().toLowerCase(); }
+
+/* ---- monthly report ----
+   Built only from what the cash book already records: sales entries
+   (income — a credit sale counts only when it is paid, because the
+   payment itself is the cash-book entry) and expense entries.
+   Income is grouped by source (the item sold; credit payments and
+   invoice payments are their own sources). Expenses are grouped by
+   their item text — the only kind the data stores. Groups beyond
+   the top 6 merge into "Other"; nothing is guessed. */
+function monthName(key) {
+  var parts = String(key || '').split('-');
+  var y = Number(parts[0]), m = Number(parts[1]);
+  var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  if (!y || !m || m < 1 || m > 12) return key || '';
+  return names[m - 1] + ' ' + y;
+}
+function topGroups(groups) {
+  var arr = Object.keys(groups).map(function (k) { return { label: k, amount: groups[k] }; });
+  arr.sort(function (a, b) { return b.amount - a.amount; });
+  if (arr.length <= 6) return arr;
+  var top = arr.slice(0, 6);
+  var rest = arr.slice(6).reduce(function (s, x) { return s + x.amount; }, 0);
+  var other = null;
+  top.forEach(function (g) { if (g.label === 'Other') other = g; });
+  if (other) other.amount += rest; else top.push({ label: 'Other', amount: rest });
+  return top;
+}
+function reportData(key) {
+  var earned = 0, incomeGroups = {};
+  state.sales.forEach(function (s) {
+    if ((s.date || '').indexOf(key) !== 0) return;
+    var t = Number(s.total) || 0;
+    earned += t;
+    var label = s.kind === 'payment' ? 'Credit payments'
+      : s.kind === 'invoice' ? 'Invoice payments'
+      : ((s.item || '').trim() || 'Other');
+    incomeGroups[label] = (incomeGroups[label] || 0) + t;
+  });
+  var spent = 0, expGroups = {};
+  state.expenses.forEach(function (e) {
+    if ((e.date || '').indexOf(key) !== 0) return;
+    var a = Number(e.amount) || 0;
+    spent += a;
+    var label = (e.item || '').trim() || 'Other';
+    expGroups[label] = (expGroups[label] || 0) + a;
+  });
+  return { earned: earned, spent: spent, profit: earned - spent, income: topGroups(incomeGroups), expenses: topGroups(expGroups) };
+}
+function reportShareText() {
+  var key = state._reportMonth || todayStr().slice(0, 7);
+  var d = reportData(key);
+  var lines = [
+    'Kua Farmers App — ' + monthName(key),
+    'Earned: ' + money(d.earned),
+    'Spent: ' + money(d.spent),
+    'Profit: ' + money(d.profit)
+  ];
+  if (d.income.length) lines.push('Income: ' + d.income.map(function (g) { return g.label + ' ' + money(g.amount); }).join('; '));
+  if (d.expenses.length) lines.push('Expenses: ' + d.expenses.map(function (g) { return g.label + ' ' + money(g.amount); }).join('; '));
+  if (!d.income.length && !d.expenses.length) lines.push('No sales or expenses this month.');
+  return lines.join('\n');
 }
 
 /* ---- sheets ---- */
@@ -1069,6 +1174,27 @@ function renderHome() {
   $('moneyEarned').textContent = money(t.earned);
   $('moneySpent').textContent = money(t.spent);
   $('moneyProfit').textContent = money(t.profit);
+  /* "Owed to you" — a fourth money cell, only while anyone owes the
+     farmer. Tapping it opens the Money tab, where the debts live. */
+  var owed = totalOwed();
+  var homeRow = $('homeMoneyRow');
+  if (owed > 0) {
+    homeRow.classList.add('has-owed');
+    var cell = $('moneyOwedCell');
+    if (!cell) {
+      cell = document.createElement('div');
+      cell.className = 'card money-cell money-cell-owed';
+      cell.id = 'moneyOwedCell';
+      cell.innerHTML = '<p class="money-label">Owed to you</p><p class="money-value gold" id="moneyOwed">—</p>';
+      cell.addEventListener('click', function () { showTab('money'); });
+      homeRow.appendChild(cell);
+    }
+    $('moneyOwed').textContent = money(owed);
+  } else {
+    homeRow.classList.remove('has-owed');
+    var oldCell = $('moneyOwedCell');
+    if (oldCell) oldCell.remove();
+  }
   var rems = computeReminders();
   $('reminderList').innerHTML = rems.length ? rems.map(function (r) {
     var doneBtn = (r.manual && !r.done) ? ' <button class="btn btn-ghost btn-small" data-done-reminder="' + r.id + '" type="button">Done</button>' : '';
@@ -1109,13 +1235,14 @@ function renderRecords() {
   $('animalList').innerHTML = state.animals.length ? state.animals.map(function (a) {
     var vcount = (a.vaccinations || []).length;
     var age = animalAge(a);
+    var w = latestWeight(a);
     var thumb = (a.photos && a.photos[0])
       ? '<img class="rec-thumb" src="' + esc(a.photos[0]) + '" alt="">'
       : '<span class="rec-thumb rec-thumb--initial">' + esc((a.name || '?').charAt(0).toUpperCase()) + '</span>';
     return '<li><button class="row-card row-card--animal" type="button" data-open-animal="' + a.id + '">' + thumb +
       '<span class="rec-body"><span class="row-title">' + esc(a.name) + '</span>' +
       '<span class="row-sub">' + esc(a.species) + ' · ' + esc(a.sex) + (age ? ' · ' + age : '') + '</span>' +
-      '<span class="row-meta"><span class="pill">Tag ' + esc(a.tag) + '</span><span class="pill">' + vcount + ' vaccination' + (vcount === 1 ? '' : 's') + '</span></span></span>' +
+      '<span class="row-meta"><span class="pill">Tag ' + esc(a.tag) + '</span><span class="pill">' + vcount + ' vaccination' + (vcount === 1 ? '' : 's') + '</span>' + (w ? '<span class="pill pill-gold">' + fmtKg(w.kg) + ' kg</span>' : '') + '</span></span>' +
       '</button></li>';
   }).join('') : '<li class="empty-note">No animals yet. Add your first animal to start its record.</li>';
   $('pondList').innerHTML = state.ponds.length ? state.ponds.map(function (p) {
@@ -1200,9 +1327,17 @@ function renderMoney() {
   sel.appendChild(o2);
   if (current) sel.value = current;
   syncSalePrice();
-  /* cash book: newest first */
+  /* cash book: newest first. A credit payment or an invoice payment
+     is real cash received, so it shows under its own plain label;
+     an ordinary sale keeps the "Sold N × item" label. A credit sale
+     itself never appears here — no cash moved until it is paid. */
   var entries = [];
-  state.sales.forEach(function (s) { entries.push({ d: s.date, kind: 'sale', label: 'Sold ' + s.qty + ' × ' + s.item + (s.buyer ? ' — ' + s.buyer : ''), amount: Number(s.total) || 0 }); });
+  state.sales.forEach(function (s) {
+    var label = (s.kind === 'payment' || s.kind === 'invoice')
+      ? s.item
+      : 'Sold ' + s.qty + ' × ' + s.item + (s.buyer ? ' — ' + s.buyer : '');
+    entries.push({ d: s.date, kind: 'sale', label: label, amount: Number(s.total) || 0 });
+  });
   state.expenses.forEach(function (e) { entries.push({ d: e.date, kind: 'expense', label: e.item, amount: -Math.abs(Number(e.amount) || 0) }); });
   entries.sort(function (a, b) { return (b.d || '').localeCompare(a.d || ''); });
   $('cashList').innerHTML = entries.length ? entries.slice(0, 30).map(function (e) {
@@ -1214,6 +1349,117 @@ function renderMoney() {
       '<div style="display:flex;justify-content:space-between;gap:10px"><span><strong>' + esc(inv.number) + '</strong> — ' + esc(inv.buyer) + '<br><span style="color:var(--muted);font-size:.85rem">' + fmtDate(inv.date) + '</span></span>' +
       '<span style="text-align:right"><strong>' + money(inv.total) + '</strong><br>' + (inv.paid ? '<span class="pill">Paid</span>' : '<span class="pill pill-gold">Unpaid</span>') + '</span></div></button></li>';
   }).join('') : '<li class="empty-note">No invoices yet. Create one for a buyer and share it from here.</li>';
+  renderDebtors();
+  renderReport();
+}
+/* ---- "Who owes you": one row per buyer with open credit, tap a
+   buyer to see their credits and record a payment. Settled debts
+   stay listed below, so the history is never lost. ---- */
+function renderDebtors() {
+  var debts = state.debts || [];
+  var openByBuyer = {};
+  var settledByBuyer = {};
+  debts.forEach(function (d) {
+    var key = debtBuyerKey(d.buyer);
+    var rem = debtRemaining(d);
+    if (rem > 0) {
+      if (!openByBuyer[key]) openByBuyer[key] = { display: d.buyer, total: 0, count: 0 };
+      openByBuyer[key].total += rem;
+      openByBuyer[key].count += 1;
+    } else {
+      if (!settledByBuyer[key]) settledByBuyer[key] = { display: d.buyer, total: 0, count: 0 };
+      settledByBuyer[key].total += Number(d.amount) || 0;
+      settledByBuyer[key].count += 1;
+    }
+  });
+  var openKeys = Object.keys(openByBuyer).sort(function (a, b) { return openByBuyer[b].total - openByBuyer[a].total; });
+  var total = openKeys.reduce(function (s, k) { return s + openByBuyer[k].total; }, 0);
+  $('debtorsTotal').textContent = money(Math.round(total * 100) / 100);
+  $('debtorsList').innerHTML = openKeys.length ? openKeys.map(function (k) {
+    var b = openByBuyer[k];
+    return '<li><button class="row-card" type="button" data-open-debtor="' + esc(k) + '" style="border:0;padding:0">' +
+      '<div style="display:flex;justify-content:space-between;gap:10px"><span><strong>' + esc(b.display) + '</strong><br><span style="color:var(--muted);font-size:.85rem">' + b.count + (b.count === 1 ? ' credit' : ' credits') + ' open</span></span>' +
+      '<strong class="green" style="white-space:nowrap">' + money(b.total) + '</strong></div></button></li>';
+  }).join('') : '<li class="empty-note">Nobody owes you right now. Credit sales will appear here.</li>';
+  var settledKeys = Object.keys(settledByBuyer).sort(function (a, b) { return settledByBuyer[b].total - settledByBuyer[a].total; });
+  $('debtorsSettled').innerHTML = settledKeys.length
+    ? '<p class="subhead">Settled</p><ul class="list-plain">' + settledKeys.map(function (k) {
+      var b = settledByBuyer[k];
+      return '<li><div style="display:flex;justify-content:space-between;gap:10px"><span>' + esc(b.display) + '<br><span style="color:var(--muted);font-size:.85rem">' + b.count + (b.count === 1 ? ' credit' : ' credits') + ' · Paid in full</span></span><strong style="white-space:nowrap">' + money(b.total) + '</strong></div></li>';
+    }).join('') + '</ul>'
+    : '';
+}
+function renderReport() {
+  var key = state._reportMonth || todayStr().slice(0, 7);
+  state._reportMonth = key;
+  var m = $('reportMonth');
+  if (m && m.value !== key) m.value = key;
+  var d = reportData(key);
+  var name = monthName(key);
+  function rows(groups) {
+    return groups.map(function (g) {
+      return '<div class="kv"><span>' + esc(g.label) + '</span><b>' + money(g.amount) + '</b></div>';
+    }).join('');
+  }
+  $('reportBody').innerHTML =
+    '<div class="kv"><span>Earned</span><b class="green">' + money(d.earned) + '</b></div>' +
+    '<div class="kv"><span>Spent</span><b>' + money(d.spent) + '</b></div>' +
+    '<div class="kv"><span>Profit</span><b>' + money(d.profit) + '</b></div>' +
+    '<p class="subhead">Income</p>' + (d.income.length ? rows(d.income) : '<p class="empty-note">No income in ' + esc(name) + '.</p>') +
+    '<p class="subhead">Expenses</p>' + (d.expenses.length ? rows(d.expenses) : '<p class="empty-note">No expenses in ' + esc(name) + '.</p>');
+}
+/* ---- record a payment on a buyer's open credits, oldest first.
+   The cash book gains ONE income entry ("Payment from <buyer>")
+   for the amount actually received. A credit whose invoice is
+   fully paid flips that invoice to Paid as well. ---- */
+var currentDebtorKey = '';
+function recordDebtPayment(buyerKey, amount, date) {
+  var open = (state.debts || []).filter(function (d) {
+    return debtBuyerKey(d.buyer) === buyerKey && debtRemaining(d) > 0;
+  }).sort(function (a, b) {
+    var dd = (a.date || '').localeCompare(b.date || '');
+    return dd !== 0 ? dd : (a.id || '').localeCompare(b.id || '');
+  });
+  if (!open.length) return { applied: 0, stillOwed: 0, display: '' };
+  var display = open[0].buyer;
+  var totalOwedByBuyer = open.reduce(function (s, d) { return s + debtRemaining(d); }, 0);
+  var applied = Math.min(amount, totalOwedByBuyer);
+  var left = applied;
+  open.forEach(function (d) {
+    if (left <= 0) return;
+    var pay = Math.min(debtRemaining(d), left);
+    d.paidAmount = Math.round(((Number(d.paidAmount) || 0) + pay) * 100) / 100;
+    left -= pay;
+    if (d.invoiceNo && debtRemaining(d) <= 0) {
+      var inv = state.invoices.find(function (x) { return x.number === d.invoiceNo; });
+      if (inv) inv.paid = true;
+    }
+  });
+  if (applied > 0) {
+    state.sales.push({ id: uid(), date: date || todayStr(), item: 'Payment from ' + display, qty: 1, price: applied, total: applied, buyer: display, kind: 'payment' });
+  }
+  var stillOwed = Math.round((totalOwedByBuyer - applied) * 100) / 100;
+  save();
+  return { applied: applied, stillOwed: stillOwed, display: display };
+}
+function openDebtor(buyerKey) {
+  currentDebtorKey = buyerKey;
+  var open = (state.debts || []).filter(function (d) {
+    return debtBuyerKey(d.buyer) === buyerKey && debtRemaining(d) > 0;
+  }).sort(function (a, b) { return (a.date || '').localeCompare(b.date || ''); });
+  if (!open.length) return;
+  var display = open[0].buyer;
+  $('debtTitle').textContent = display;
+  var total = open.reduce(function (s, d) { return s + debtRemaining(d); }, 0);
+  $('debtBody').innerHTML =
+    '<div class="kv"><span>Still owed</span><b class="green">' + money(total) + '</b></div>' +
+    '<p class="subhead">Open credits</p><ul class="timeline">' + open.map(function (d) {
+      return '<li>' + fmtDate(d.date) + ' — ' + esc(d.saleRef || 'Sale') + '<br><span style="color:var(--muted);font-size:.9rem">' + money(d.amount) + ' · Paid ' + money(d.paidAmount || 0) + ' · <strong>' + money(debtRemaining(d)) + ' left</strong></span></li>';
+    }).join('') + '</ul>';
+  $('debtPayAmount').value = '';
+  $('debtPayDate').value = todayStr();
+  $('debtPayError').hidden = true;
+  openSheet('sheet-debt');
 }
 function updateSaleTotal() {
   var qty = Number($('saleQty').value) || 0;
@@ -1243,7 +1489,11 @@ function syncSalePrice() {
   }
   updateSaleTotal();
 }
-function doSale(itemLabel, qty, price, stockId, buyer) {
+/* Record a sale: stock always drops by the quantity sold. When the
+   buyer pays now, the cash book gains the money at once. On credit,
+   no cash-book entry is made — instead a debt is opened for the
+   buyer, and the money counts as earned only when it is paid. */
+function doSale(itemLabel, qty, price, stockId, buyer, payment) {
   qty = Number(qty) || 0;
   price = Number(price) || 0;
   if (qty <= 0 || price < 0) return false;
@@ -1253,10 +1503,21 @@ function doSale(itemLabel, qty, price, stockId, buyer) {
     if (Number(item.qty) < qty) { toast('You only have ' + Number(item.qty) + ' ' + item.unit + ' in stock.'); return false; }
     item.qty = Number(item.qty) - qty;
   }
-  state.sales.push({ id: uid(), date: todayStr(), item: itemLabel, qty: qty, price: price, total: qty * price, buyer: buyer || '' });
+  var total = qty * price;
+  if (payment === 'credit') {
+    if (!buyer) return false;
+    if (total > 0) {
+      state.debts.push({ id: uid(), buyer: buyer, amount: total, paidAmount: 0, date: todayStr(), saleRef: qty + ' × ' + itemLabel, invoiceNo: '' });
+    }
+    save();
+    render();
+    toast('Sold on credit: ' + money(total) + ' — ' + buyer + ' owes you.');
+    return true;
+  }
+  state.sales.push({ id: uid(), date: todayStr(), item: itemLabel, qty: qty, price: price, total: total, buyer: buyer || '' });
   save();
   render();
-  toast('Sale recorded: ' + money(qty * price) + '. Cash book and stock updated.');
+  toast('Sale recorded: ' + money(total) + '. Cash book and stock updated.');
   return true;
 }
 
@@ -1624,12 +1885,52 @@ function openAnimalDetail(id) {
   var heat = (a.heat || []).map(function (h) { return '<li>' + fmtDate(h.date) + ' — ' + esc(h.note || 'Heat noted') + '</li>'; }).join('');
   var breed = (a.breeding || []).map(function (b) { return '<li>' + fmtDate(b.date) + ' — ' + esc(b.note || '') + '</li>'; }).join('');
   var photos = (a.photos || []).map(function (p) { return '<img src="' + esc(p) + '" alt="Photo of ' + esc(a.name) + '">'; }).join('');
+  /* Weight & growth: current and first weight, total gain, average
+     daily gain (only with 2+ weigh-ins on different dates), the
+     weigh-in list newest first, and the ready-for-market flag when
+     the target weight is reached. */
+  var sortedW = weightsSorted(a);
+  var latestW = sortedW.length ? sortedW[sortedW.length - 1] : null;
+  var firstW = sortedW.length ? sortedW[0] : null;
+  var gainHtml = '';
+  var adgHtml = '';
+  if (sortedW.length >= 2 && firstW && latestW) {
+    var gain = Math.round((Number(latestW.kg) - Number(firstW.kg)) * 100) / 100;
+    gainHtml = '<div class="kv"><span>Total gain</span><b>' + (gain > 0 ? '+' : '') + fmtKg(gain) + ' kg</b></div>';
+    var wDays = Math.round((new Date(latestW.date + 'T00:00:00') - new Date(firstW.date + 'T00:00:00')) / 86400000);
+    if (wDays > 0) {
+      adgHtml = '<div class="kv"><span>Average daily gain</span><b>' + fmtKg(gain / wDays) + ' kg/day</b></div>';
+    }
+  }
+  var readyHtml = '';
+  if (latestW && a.targetKg && Number(a.targetKg) > 0 && Number(latestW.kg) >= Number(a.targetKg)) {
+    readyHtml = '<div class="ready-banner">Ready for market — ' + esc(a.name) + ' has reached the target weight of ' + fmtKg(a.targetKg) + ' kg.</div>';
+  }
+  var weighList = sortedW.slice().reverse().map(function (w) {
+    return '<li>' + fmtDate(w.date) + ' — <strong>' + fmtKg(w.kg) + ' kg</strong></li>';
+  }).join('');
+  var weightHtml =
+    '<div class="detail-card"><p class="subhead">Weight &amp; growth</p>' + readyHtml +
+    (latestW
+      ? '<div class="kv"><span>Current weight</span><b>' + fmtKg(latestW.kg) + ' kg</b></div>' +
+        (sortedW.length >= 2 ? '<div class="kv"><span>First weight</span><b>' + fmtKg(firstW.kg) + ' kg</b></div>' + gainHtml + adgHtml : '')
+      : '<p class="empty-note">No weights recorded yet.</p>') +
+    '<ul class="timeline">' + (weighList || '<li class="empty-note">Record the first weight below.</li>') + '</ul>' +
+    '<div class="form-row"><div><input class="input" id="wtDate" type="date" value="' + todayStr() + '"></div>' +
+    '<div><input class="input" id="wtKg" type="number" min="0" step="any" placeholder="Weight in kg"></div></div>' +
+    '<button class="btn btn-primary" type="button" id="wtAddBtn">Save weight</button>' +
+    '<label class="field-label" for="wtTarget">Target weight (kg) <span class="optional">(optional)</span></label>' +
+    '<div class="form-row"><div><input class="input" id="wtTarget" type="number" min="0" step="any" placeholder="e.g. 250" value="' + esc(a.targetKg != null ? String(a.targetKg) : '') + '"></div>' +
+    '<div><button class="btn btn-ghost btn-block" type="button" id="wtTargetBtn" style="margin-top:4px">Set target</button></div></div>' +
+    (a.targetKg && Number(a.targetKg) > 0 ? '<p class="field-hint">Target: ' + fmtKg(a.targetKg) + ' kg' + (latestW ? ' · Now ' + fmtKg(latestW.kg) + ' kg' : '') + '.</p>' : '') +
+    '</div>';
   $('animalDetailBody').innerHTML =
     '<div class="kv"><span>Type</span><b>' + esc(a.species) + ' · ' + esc(a.sex) + (animalAge(a) ? ' · ' + animalAge(a) : '') + '</b></div>' +
     (a.dob ? '<div class="kv"><span>Born or bought</span><b>' + fmtDate(a.dob) + '</b></div>' : '') +
     (a.notes ? '<div class="kv"><span>Notes</span><b>' + esc(a.notes) + '</b></div>' : '') +
     '<div class="qr-wrap">' + (qr ? '<img src="' + qr + '" alt="QR tag for ' + esc(a.name) + '">' : '') +
     '<p><span class="pill pill-gold qr-tag">Tag ' + esc(a.tag) + '</span></p><p class="fineprint">Print this code and stick it on the pen — scan it with Kua to open ' + esc(a.name) + '’s record.</p></div>' +
+    weightHtml +
     '<p class="subhead">Vaccination &amp; health history</p><ul class="timeline">' + (vacs || '<li class="empty-note">No vaccinations recorded yet.</li>') + '</ul>' +
     '<div class="form-row"><div><select class="input" id="vacTreatment"><option>PPR</option><option>Deworming</option><option>Anthrax</option><option>CBPP</option><option>Swine fever</option><option>Newcastle</option><option>Other</option></select></div>' +
     '<div><input class="input" id="vacDate" type="date" value="' + todayStr() + '"></div></div>' +
@@ -1662,6 +1963,28 @@ function openAnimalDetail(id) {
     else { a.breeding = a.breeding || []; a.breeding.push(rec); }
     save(); openAnimalDetail(id); render();
     toast('Note saved for ' + a.name + '.');
+  });
+  $('wtAddBtn').addEventListener('click', function () {
+    var kg = Number($('wtKg').value);
+    if (isNaN(kg) || kg <= 0) { toast('Enter a weight above zero.'); return; }
+    a.weights = a.weights || [];
+    a.weights.push({ date: $('wtDate').value || todayStr(), kg: kg });
+    save(); openAnimalDetail(id); render();
+    toast('Weight saved for ' + a.name + '.');
+  });
+  $('wtTargetBtn').addEventListener('click', function () {
+    var raw = $('wtTarget').value.trim();
+    if (!raw) {
+      a.targetKg = '';
+      save(); openAnimalDetail(id); render();
+      toast('Target weight cleared.');
+      return;
+    }
+    var t = Number(raw);
+    if (isNaN(t) || t <= 0) { toast('Enter a target weight above zero, or leave it blank.'); return; }
+    a.targetKg = t;
+    save(); openAnimalDetail(id); render();
+    toast('Target weight set for ' + a.name + '.');
   });
   $('animalPhotoInput').addEventListener('change', function () {
     var f = this.files && this.files[0];
@@ -1859,6 +2182,28 @@ function render() {
   renderProfile();
 }
 
+/* Which side of a Paid now / On credit choice is active ('paid' if
+   none is marked — the safe default is cash in hand). */
+function payChoice(id) {
+  var active = document.querySelector('#' + id + ' .pay-choice-btn.is-active');
+  return active ? active.getAttribute('data-pay') : 'paid';
+}
+function resetPayChoice(id, value) {
+  document.querySelectorAll('#' + id + ' .pay-choice-btn').forEach(function (b) {
+    b.classList.toggle('is-active', b.getAttribute('data-pay') === value);
+  });
+}
+function wirePayChoice(id, hintId, hints) {
+  document.querySelectorAll('#' + id + ' .pay-choice-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('#' + id + ' .pay-choice-btn').forEach(function (x) { x.classList.remove('is-active'); });
+      b.classList.add('is-active');
+      var hint = $(hintId);
+      if (hint) hint.textContent = hints[b.getAttribute('data-pay')] || '';
+    });
+  });
+}
+
 /* ---- forms and actions ---- */
 function wireForms() {
   $('animalForm').addEventListener('submit', function (e) {
@@ -1889,7 +2234,7 @@ function wireForms() {
     } else {
       state.animals.push(Object.assign({
         id: uid(), tag: 'KUA-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
-        vaccinations: [], heat: [], breeding: [], photos: [], createdAt: todayStr()
+        vaccinations: [], heat: [], breeding: [], photos: [], weights: [], targetKg: '', createdAt: todayStr()
       }, data));
       toast(name + ' added — its QR tag is ready.');
     }
@@ -1939,7 +2284,7 @@ function wireForms() {
         id: id, tag: tag,
         name: prefix + '-' + String(i).padStart(3, '0'),
         species: species, sex: 'Female', dob: '', notes: '',
-        vaccinations: [], heat: [], breeding: [], photos: [], createdAt: todayStr()
+        vaccinations: [], heat: [], breeding: [], photos: [], weights: [], targetKg: '', createdAt: todayStr()
       });
     }
     save(); closeSheets(); render();
@@ -2044,23 +2389,27 @@ function wireForms() {
     var buyer = ($('saleBuyer') && $('saleBuyer').value || '').trim();
     if (isNaN(qty) || qty <= 0) { err.hidden = true; toast('Enter a quantity first.'); return; }
     if (isNaN(price) || price < 0) { err.textContent = 'Please enter a price of 0 or more.'; err.hidden = false; return; }
+    var payment = payChoice('salePayChoice');
+    if (payment === 'credit' && !buyer) { err.textContent = 'Please enter the buyer’s name — Kua needs to know who owes you.'; err.hidden = false; return; }
     err.hidden = true;
     var ok;
     if (v === '__other') {
       var label = ($('saleOther') && $('saleOther').value || '').trim();
       if (!label) { err.textContent = 'Please name the item you sold.'; err.hidden = false; return; }
-      ok = doSale(label, qty, price, null, buyer);
+      ok = doSale(label, qty, price, null, buyer, payment);
     } else {
       var id = v.replace('stock:', '');
       var item = state.stock.find(function (s) { return s.id === id; });
       if (!item) { err.textContent = 'Pick an item first.'; err.hidden = false; return; }
-      ok = doSale(item.name, qty, price, id, buyer);
+      ok = doSale(item.name, qty, price, id, buyer, payment);
     }
     if (ok) {
       $('saleQty').value = 10;
       $('salePrice').value = '';
       $('saleBuyer').value = '';
       updateSaleTotal();
+      resetPayChoice('salePayChoice', 'paid');
+      $('salePayHint').textContent = 'The buyer pays now and the cash book is updated.';
       closeSheets();
       showTab('money');
     }
@@ -2084,15 +2433,40 @@ function wireForms() {
     state.invoiceSeq += 1;
     var total = 0;
     items.forEach(function (it) { total += it.qty * it.price; });
+    /* Paid now: the money is in hand, so the cash book gains it at
+       once and the invoice is a receipt. On credit (the usual way
+       an invoice works): no cash yet — a debt is opened for the
+       buyer, and the money counts only when it is paid. */
+    var invPaid = payChoice('invoicePayChoice') === 'paid';
     var inv = {
       id: uid(), number: 'INV-' + String(state.invoiceSeq).padStart(4, '0'),
-      date: todayStr(), buyer: buyer, items: items, total: total, paid: false
+      date: todayStr(), buyer: buyer, items: items, total: total, paid: invPaid
     };
     state.invoices.push(inv);
+    if (invPaid) {
+      state.sales.push({ id: uid(), date: todayStr(), item: 'Invoice ' + inv.number + ' — ' + buyer, qty: 1, price: total, total: total, buyer: buyer, invoiceId: inv.id, kind: 'invoice' });
+    } else if (total > 0) {
+      state.debts.push({ id: uid(), buyer: buyer, amount: total, paidAmount: 0, date: todayStr(), saleRef: 'Invoice ' + inv.number, invoiceNo: inv.number });
+    }
     state._invLines = [{ desc: '', qty: '', price: '' }];
+    resetPayChoice('invoicePayChoice', 'credit');
+    $('invoicePayHint').textContent = 'The buyer pays later — Kua remembers what they owe.';
     save(); closeSheets(); render();
     openInvoiceView(inv.id);
-    toast('Invoice ' + inv.number + ' saved.');
+    toast(invPaid ? 'Invoice ' + inv.number + ' saved and marked paid.' : 'Invoice ' + inv.number + ' saved — ' + buyer + ' owes ' + money(total) + '.');
+  });
+  $('debtPayForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('debtPayError');
+    var amount = Number($('debtPayAmount').value);
+    if (isNaN(amount) || amount <= 0) { err.textContent = 'Please enter an amount above zero.'; err.hidden = false; return; }
+    err.hidden = true;
+    var res = recordDebtPayment(currentDebtorKey, amount, $('debtPayDate').value || todayStr());
+    closeSheets(); render();
+    if (res.applied <= 0) { toast('Nothing to pay — this buyer is settled.'); return; }
+    toast(res.stillOwed > 0
+      ? 'Payment recorded: ' + money(res.applied) + ' — ' + money(res.stillOwed) + ' still owed by ' + res.display + '.'
+      : 'Payment recorded: ' + money(res.applied) + '. ' + res.display + ' is settled.');
   });
   $('reminderForm').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -2132,10 +2506,11 @@ function wireClicks() {
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-close]');
     if (t) { closeSheets(); return; }
-    var el = e.target.closest('[data-open-animal],[data-open-pond],[data-open-plot],[data-open-invoice],[data-stock-inc],[data-stock-dec],[data-stock-edit],[data-stock-del],[data-stock-sell],[data-done-reminder],[data-inv-share],[data-inv-download],[data-inv-print],[data-inv-paid],[data-inv-del],[data-pond-feed],[data-pond-sell]');
+    var el = e.target.closest('[data-open-animal],[data-open-pond],[data-open-plot],[data-open-invoice],[data-open-debtor],[data-stock-inc],[data-stock-dec],[data-stock-edit],[data-stock-del],[data-stock-sell],[data-done-reminder],[data-inv-share],[data-inv-download],[data-inv-print],[data-inv-paid],[data-inv-del],[data-pond-feed],[data-pond-sell]');
     if (!el) return;
     var id;
     if (el.hasAttribute('data-open-animal')) { openAnimalDetail(el.getAttribute('data-open-animal')); return; }
+    if (el.hasAttribute('data-open-debtor')) { openDebtor(el.getAttribute('data-open-debtor')); return; }
     if (el.hasAttribute('data-pond-feed')) {
       var pf = state.ponds.find(function (x) { return x.id === el.getAttribute('data-pond-feed'); });
       if (pf) { toast(logPondFeeding(pf)); render(); }
@@ -2231,15 +2606,24 @@ function wireClicks() {
       }
       if (el.hasAttribute('data-inv-paid')) {
         inv.paid = !inv.paid;
+        var debt = (state.debts || []).find(function (x) { return x.invoiceNo === inv.number; });
         if (inv.paid) {
+          /* Only the part not yet paid through the ledger counts as
+             new cash — a part-payment already sits in the cash book,
+             so adding the full total again would double-count it. */
           var already = state.sales.some(function (s) { return s.invoiceId === inv.id; });
-          if (!already) {
-            state.sales.push({ id: uid(), date: todayStr(), item: 'Invoice ' + inv.number + ' — ' + inv.buyer, qty: 1, price: inv.total, total: inv.total, buyer: inv.buyer, invoiceId: inv.id });
+          var remaining = debt ? Math.max(0, inv.total - (Number(debt.paidAmount) || 0)) : inv.total;
+          if (!already && remaining > 0) {
+            state.sales.push({ id: uid(), date: todayStr(), item: 'Invoice ' + inv.number + ' — ' + inv.buyer, qty: 1, price: remaining, total: remaining, buyer: inv.buyer, invoiceId: inv.id, kind: 'invoice' });
           }
+          if (debt) debt.paidAmount = inv.total;
           save(); render(); openInvoiceView(id);
           toast('Marked paid and added to your cash book.');
         } else {
+          var removed = state.sales.filter(function (s) { return s.invoiceId === inv.id; });
+          var removedTotal = removed.reduce(function (s, x) { return s + (Number(x.total) || 0); }, 0);
           state.sales = state.sales.filter(function (s) { return s.invoiceId !== inv.id; });
+          if (debt) debt.paidAmount = Math.max(0, Math.round(((Number(debt.paidAmount) || 0) - removedTotal) * 100) / 100);
           save(); render(); openInvoiceView(id);
           toast(inv.number + ' marked unpaid.');
         }
@@ -2248,6 +2632,9 @@ function wireClicks() {
       if (el.hasAttribute('data-inv-del')) {
         askConfirm('Delete invoice ' + inv.number + '?', function () {
           if (inv.paid) { state.sales = state.sales.filter(function (s) { return s.invoiceId !== inv.id; }); }
+          /* The credit behind this invoice goes with it; cash already
+             received stays in the cash book — that money is real. */
+          state.debts = (state.debts || []).filter(function (x) { return x.invoiceNo !== inv.number; });
           state.invoices = state.invoices.filter(function (x) { return x.id !== id; });
           save(); closeSheets(); render();
           toast(inv.number + ' deleted.');
@@ -2349,7 +2736,36 @@ function wireButtons() {
   $('recordSaleBtn').addEventListener('click', function () {
     $('saleQty').value = 10;
     updateSaleTotal();
+    resetPayChoice('salePayChoice', 'paid');
+    $('salePayHint').textContent = 'The buyer pays now and the cash book is updated.';
     openSheet('sheet-sale');
+  });
+  /* Paid now / On credit choices on the sale and invoice sheets. */
+  wirePayChoice('salePayChoice', 'salePayHint', {
+    paid: 'The buyer pays now and the cash book is updated.',
+    credit: 'The buyer pays later — Kua remembers what they owe.'
+  });
+  wirePayChoice('invoicePayChoice', 'invoicePayHint', {
+    paid: 'The buyer pays now — the invoice is a receipt.',
+    credit: 'The buyer pays later — Kua remembers what they owe.'
+  });
+  $('reportMonth').addEventListener('change', function () {
+    state._reportMonth = this.value || todayStr().slice(0, 7);
+    renderReport();
+  });
+  $('shareReportBtn').addEventListener('click', function () {
+    var text = reportShareText();
+    if (navigator.share) {
+      navigator.share({ title: 'Kua monthly report', text: text }).catch(function () {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast('Report copied — paste it into WhatsApp.');
+      }).catch(function () {
+        toast('Copy did not work — try again.');
+      });
+    } else {
+      toast('Sharing is not available here.');
+    }
   });
   $('addExpenseBtn').addEventListener('click', function () {
     $('expenseForm').reset();
@@ -2359,6 +2775,8 @@ function wireButtons() {
     $('invoiceForm').reset();
     state._invLines = [{ desc: '', qty: '', price: '' }];
     renderInvoiceForm();
+    resetPayChoice('invoicePayChoice', 'credit');
+    $('invoicePayHint').textContent = 'The buyer pays later — Kua remembers what they owe.';
     openSheet('sheet-invoice-form');
   });
   $('editProfileBtn').addEventListener('click', function () {

@@ -76,7 +76,7 @@ button { font-family: inherit; }
   color: var(--green);
 }
 .btn-primary { background: var(--green-grad-btn); color: #fff; }
-.btn-gold { background: var(--gold-grad); color: #fff; }
+.btn-gold { background: var(--gold-grad); color: #000; }
 .btn-ghost { background: #fff; color: var(--green); border: 1.5px solid var(--green); }
 .btn-danger { background: var(--danger); color: #fff; }
 .btn-danger-ghost { background: var(--red-soft); color: var(--danger); }
@@ -257,6 +257,12 @@ textarea.input { resize: vertical; }
 .money-value { margin: 2px 0 0; font-size: 1.02rem; font-weight: 800; color: var(--ink); }
 .money-value.green { color: var(--green); }
 .money-value.gold { color: var(--gold); }
+/* With a fourth "Owed to you" cell the money strip becomes two rows
+   of two on a phone, so no cell is ever squeezed or cut off. */
+.money-row.has-owed { flex-wrap: wrap; }
+.money-row.has-owed .money-cell { flex: 1 1 40%; }
+.money-row.has-owed .money-value { font-size: .9rem; }
+.money-cell-owed { cursor: pointer; }
 .money-cell-dark { background: var(--green-grad); border-color: #115740; }
 .money-cell-dark .money-label { color: #e8b93b; }
 .money-cell-dark .money-value { color: #fff; }
@@ -305,6 +311,8 @@ textarea.input { resize: vertical; }
   background: #faf1d7; color: #8a6508; border-radius: var(--radius);
   padding: 12px 14px; font-weight: 700; margin-bottom: 14px;
 }
+/* Ready for market: same gold notice as the low-stock banner. */
+.ready-banner { background: var(--gold-soft); color: var(--gold-text); border-radius: 14px; padding: 12px 14px; font-weight: 700; margin: 8px 0 12px; }
 .low-bar { height: 7px; border-radius: 999px; background: var(--gold-grad); margin: 2px 0 8px; }
 .low-bar-zero { background: #c0392b; }
 .plan-note { color: var(--muted); font-size: .9rem; margin: 0 0 10px; }
@@ -322,6 +330,11 @@ textarea.input { resize: vertical; }
   font-weight: 700; font-size: .95rem; padding: 9px 4px; border-radius: 9px; cursor: pointer;
 }
 .seg-btn.active { background: var(--green-grad-btn); color: #fff; }
+
+/* ---- payment choice (Paid now / On credit) ---- */
+.pay-choice { display: flex; gap: 6px; background: var(--green-pale); border-radius: 12px; padding: 5px; margin-bottom: 6px; }
+.pay-choice-btn { flex: 1; border: 0; background: transparent; color: var(--green); font-weight: 700; font-size: .95rem; padding: 9px 4px; border-radius: 9px; cursor: pointer; font-family: inherit; min-height: 44px; }
+.pay-choice-btn.is-active { background: var(--green-grad-btn); color: #fff; }
 
 /* ---- tab bar ---- */
 .tabbar {
