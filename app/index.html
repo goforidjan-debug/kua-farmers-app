@@ -296,7 +296,7 @@
           <p class="plan-name" id="planName">Free plan</p>
           <p class="plan-desc" id="planDesc">15 animals included.</p>
           <div class="plan-progress" id="planProgress"><div class="plan-progress-fill" id="planProgressFill" style="width:0%"></div></div>
-          <button class="btn btn-gold btn-block" id="upgradeBtn" type="button">Go unlimited — $2.99 / month</button>
+          <button class="btn btn-gold btn-block" id="upgradeBtn" type="button">See plans — from $0.99 / month</button>
         </div>
 
         <div class="card">
@@ -366,9 +366,14 @@
     <input class="input" id="animalName" type="text" placeholder="e.g. Akosua" required>
     <div class="form-row">
       <div><label class="field-label" for="animalSpecies">Type</label>
-        <select class="input" id="animalSpecies"><option>Goat</option><option>Sheep</option><option>Cattle</option><option>Pig</option><option>Rabbit</option><option>Poultry</option><option>Other</option></select></div>
+        <select class="input" id="animalSpecies"><option>Goat</option><option>Sheep</option><option>Cattle</option><option>Pig</option><option>Rabbit</option><option>Chicken</option><option>Turkey</option><option>Duck</option><option>Pigeon</option><option>Other</option></select></div>
       <div><label class="field-label" for="animalSex">Sex</label>
         <select class="input" id="animalSex"><option>Female</option><option>Male</option></select></div>
+    </div>
+    <div id="flockCountWrap" hidden>
+      <label class="field-label" for="animalCount">How many birds in this flock/batch?</label>
+      <input class="input" id="animalCount" type="number" min="1" step="1" inputmode="numeric" value="1">
+      <p class="field-hint">Chickens are kept in flocks — one record covers the whole flock, and the flock counts toward your plan by the number of birds.</p>
     </div>
     <label class="field-label" for="animalDob">Born or bought</label>
     <input class="input" id="animalDob" type="date">
@@ -384,7 +389,8 @@
   <p class="sheet-text" id="bulkAddHint">Each animal gets its own name, tag and QR code.</p>
   <form id="bulkAddForm" novalidate>
     <label class="field-label" for="bulkSpecies">Type</label>
-    <select class="input" id="bulkSpecies"><option>Goat</option><option>Sheep</option><option>Cattle</option><option>Pig</option><option>Rabbit</option><option>Poultry</option><option>Other</option></select>
+    <select class="input" id="bulkSpecies"><option>Goat</option><option>Sheep</option><option>Cattle</option><option>Pig</option><option>Rabbit</option><option>Chicken</option><option>Turkey</option><option>Duck</option><option>Pigeon</option><option>Other</option></select>
+    <p class="field-hint" id="bulkSpeciesHint" hidden>One flock record is created for the whole batch — no separate record per bird. Name it after the flock, e.g. Layers.</p>
     <label class="field-label" for="bulkCount">How many? (1–500)</label>
     <input class="input" id="bulkCount" type="number" min="1" max="500" step="1" inputmode="numeric" placeholder="e.g. 20" required>
     <label class="field-label" for="bulkPrefix">Name prefix</label>
@@ -543,24 +549,86 @@
 </div>
 
 <div class="sheet" id="sheet-upgrade" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" hidden>
-  <h3 id="upgradeTitle">Upgrade to Pro</h3>
-  <div class="plan-choice" id="planChoice" hidden>
-    <button class="plan-choice-btn is-active" id="planMonthlyBtn" type="button">Monthly<span>$2.99 / month</span></button>
-    <button class="plan-choice-btn" id="planYearlyBtn" type="button">Yearly<span>$29.99 / year</span></button>
+  <h3 id="upgradeTitle">Choose a plan</h3>
+  <div class="tier-list">
+    <div class="tier-row" id="tierFreeRow">
+      <div><div class="tier-name">Free</div><div class="tier-desc">15 animals · 1 poultry flock · 1 pond · $0</div></div>
+      <span class="tier-tag" id="tierFreeTag" hidden>Current plan</span>
+    </div>
+    <div class="tier-row" id="tierSmallRow">
+      <div><div class="tier-name">Small</div><div class="tier-desc">Rabbits &amp; poultry up to 50 birds · 1 pond · $0.99 / month or $9.90 / year</div></div>
+      <span class="tier-tag" id="tierSmallTag" hidden>Current plan</span>
+      <span class="tier-rec" id="tierSmallRec" hidden>Recommended</span>
+    </div>
+    <div class="tier-row" id="tierFarmRow">
+      <div><div class="tier-name">Farm</div><div class="tier-desc">Goats, sheep &amp; pigs up to 99 · poultry up to 499 · cattle up to 9 · ponds up to 4 · $2.99 / month or $29.99 / year</div></div>
+      <span class="tier-tag" id="tierFarmTag" hidden>Current plan</span>
+      <span class="tier-rec" id="tierFarmRec" hidden>Recommended</span>
+    </div>
+    <div class="tier-row" id="tierCommercialRow">
+      <div><div class="tier-name">Commercial</div><div class="tier-desc">Unlimited animals &amp; ponds · $19.99 / month or $199.90 / year — for big farms: 500+ birds, 10+ cattle, 100+ goats, sheep &amp; pigs, or 5+ ponds</div></div>
+      <span class="tier-tag" id="tierCommercialTag" hidden>Current plan</span>
+      <span class="tier-rec" id="tierCommercialRec" hidden>Recommended</span>
+    </div>
   </div>
-  <div id="monthlyPlan">
-    <p class="sheet-text"><strong>$2.99 / month</strong> — unlimited animals for the whole farm.</p>
-    <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
-    <div id="paypal-button-container-P-2Y923127109934506NMIVIOQ"></div>
-    <p class="sheet-text" id="paypalFallback" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
+  <p class="sheet-text" id="upgradeCurrentLine">Your free plan includes 15 animals, 1 poultry flock and 1 pond. Everything else stays the same — your records, stock and cash book are already yours.</p>
+  <div id="tierBuy-small">
+    <div class="plan-choice" id="tierChoice-small" hidden>
+      <button class="plan-choice-btn is-active" id="tierMonthlyBtn-small" type="button">Monthly<span>$0.99 / month</span></button>
+      <button class="plan-choice-btn" id="tierYearlyBtn-small" type="button">Yearly<span>$9.90 / year</span></button>
+    </div>
+    <div id="tierMonthly-small">
+      <p class="sheet-text"><strong>$0.99 / month</strong> — rabbits and poultry up to 50 birds, 1 pond.</p>
+      <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
+      <div id="paypal-button-container-small"></div>
+      <p class="sheet-text" id="paypalFallbackSmall" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
+    </div>
+    <div id="tierYearly-small" hidden>
+      <p class="sheet-text"><strong>$9.90 / year</strong> — rabbits and poultry up to 50 birds, 1 pond. Two months free.</p>
+      <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
+      <div id="paypal-button-container-small-yearly"></div>
+      <p class="sheet-text" id="paypalFallbackSmallYearly" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
+    </div>
+    <p class="sheet-text" id="tierComingSoon-small" hidden>Small subscriptions are coming soon — the $0.99 monthly plan is being set up.</p>
   </div>
-  <div id="yearlyPlan" hidden>
-    <p class="sheet-text"><strong>$29.99 / year</strong> — unlimited animals for the whole farm. Save $5.89 a year.</p>
-    <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
-    <div id="paypal-button-container-yearly"></div>
-    <p class="sheet-text" id="paypalFallbackYearly" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
+  <div id="tierBuy-farm">
+    <div class="plan-choice" id="tierChoice-farm" hidden>
+      <button class="plan-choice-btn is-active" id="tierMonthlyBtn-farm" type="button">Monthly<span>$2.99 / month</span></button>
+      <button class="plan-choice-btn" id="tierYearlyBtn-farm" type="button">Yearly<span>$29.99 / year</span></button>
+    </div>
+    <div id="tierMonthly-farm">
+      <p class="sheet-text"><strong>$2.99 / month</strong> — goats, sheep &amp; pigs up to 99, poultry up to 499, cattle up to 9, ponds up to 4.</p>
+      <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
+      <div id="paypal-button-container-P-2Y923127109934506NMIVIOQ"></div>
+      <p class="sheet-text" id="paypalFallback" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
+    </div>
+    <div id="tierYearly-farm" hidden>
+      <p class="sheet-text"><strong>$29.99 / year</strong> — goats, sheep &amp; pigs up to 99, poultry up to 499, cattle up to 9, ponds up to 4. Save $5.89 a year.</p>
+      <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
+      <div id="paypal-button-container-yearly"></div>
+      <p class="sheet-text" id="paypalFallbackYearly" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
+    </div>
+    <p class="sheet-text" id="tierComingSoon-farm" hidden>Farm subscriptions are coming soon — the $2.99 monthly plan is being set up.</p>
   </div>
-  <p class="sheet-text">Your free plan includes 15 animals. Everything else stays the same — your records, stock and cash book are already yours.</p>
+  <div id="tierBuy-commercial">
+    <div class="plan-choice" id="tierChoice-commercial" hidden>
+      <button class="plan-choice-btn is-active" id="tierMonthlyBtn-commercial" type="button">Monthly<span>$19.99 / month</span></button>
+      <button class="plan-choice-btn" id="tierYearlyBtn-commercial" type="button">Yearly<span>$199.90 / year</span></button>
+    </div>
+    <div id="tierMonthly-commercial">
+      <p class="sheet-text"><strong>$19.99 / month</strong> — unlimited animals and ponds for the whole farm. For big farms: 500+ birds, 10+ cattle, 100+ goats, sheep &amp; pigs, or 5+ ponds.</p>
+      <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
+      <div id="paypal-button-container-commercial"></div>
+      <p class="sheet-text" id="paypalFallbackCommercial" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
+    </div>
+    <div id="tierYearly-commercial" hidden>
+      <p class="sheet-text"><strong>$199.90 / year</strong> — unlimited animals and ponds for the whole farm. Two months free.</p>
+      <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
+      <div id="paypal-button-container-commercial-yearly"></div>
+      <p class="sheet-text" id="paypalFallbackCommercialYearly" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
+    </div>
+    <p class="sheet-text" id="tierComingSoon-commercial" hidden>Commercial subscriptions are coming soon — the $19.99 monthly plan is being set up.</p>
+  </div>
   <button class="btn btn-primary btn-block" id="trialBtn" type="button" hidden>Start 1-month free trial — no payment needed</button>
   <div class="btn-row"><button class="btn btn-ghost" type="button" data-close>Not now</button></div>
 </div>
