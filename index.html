@@ -1,607 +1,553 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kua Farmers App</title>
-<meta name="description" content="Everything about farming in one place — farm records, stock, cash book and invoices. Made for farmers.">
-<meta name="theme-color" content="#092b1d">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="assets/icon-192.png">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css">
-</head>
-<body>
-<!-- Kua loading splash: deep-green screen with the Kua logo and a gold loading bar, like the Journal and Bible apps; fades out after load. A 3.2s CSS fallback makes sure it can never trap the user on the loading screen. -->
-<div id="kua-splash" aria-hidden="true">
-  <img class="kua-splash-logo" src="assets/kua-farmers-app-logo-icon.png" alt="" width="118" height="118">
-  <p class="kua-splash-title">Kua <span>Farmers</span> App</p>
-  <p class="kua-splash-tagline">Your whole farm in your pocket</p>
-  <div class="kua-splash-bar"><div class="kua-splash-fill" id="kua-splash-fill"></div></div>
-  <p class="kua-splash-loading">LOADING</p>
-</div>
-<style>
-  #kua-splash{position:fixed;inset:0;z-index:9999;background:linear-gradient(160deg,#06231a 0%,#0a2e20 58%,#0d3826 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .5s ease;animation:kua-splash-auto .5s ease 3.2s forwards;}
-  #kua-splash.done{opacity:0;pointer-events:none;}
-  @keyframes kua-splash-auto{to{opacity:0;visibility:hidden;pointer-events:none;}}
-  .kua-splash-logo{width:118px;height:118px;border-radius:30px;border:2px solid #c9971c;}
-  .kua-splash-title{margin:8px 0 0;font-size:1.55rem;font-weight:800;color:#fff;}
-  .kua-splash-title span{color:#e8b93b;}
-  .kua-splash-tagline{margin:0;font-size:.9rem;color:#bcd6c4;}
-  .kua-splash-bar{width:240px;height:7px;border-radius:4px;background:rgba(255,255,255,.28);overflow:hidden;}
-  .kua-splash-fill{height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#c9971c,#e8b93b);transition:width 1.8s ease;}
-  .kua-splash-loading{margin:2px 0 0;font-size:.76rem;font-weight:700;letter-spacing:.18em;color:#e8b93b;}
-</style>
-<script>
-  (function(){
-    function hide(){var s=document.getElementById('kua-splash');if(s&&!s.classList.contains('done')){s.classList.add('done');setTimeout(function(){if(s.parentNode){s.parentNode.removeChild(s);}},600);}}
-    function start(){var f=document.getElementById('kua-splash-fill');if(f){requestAnimationFrame(function(){f.style.width='100%';});}setTimeout(hide,1900);}
-    if(document.readyState==='complete'){start();}else{window.addEventListener('load',start);setTimeout(hide,3200);}
-  })();
-</script>
-<div id="app-shell">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta name="description" content="Kua Farmers App — everything about farming in one place. Animals, fish ponds, crops, cash book, stock and sales, made for farmers. Free to start." />
+    <link rel="icon" href="assets/kua-logo.png" />
+    <title>Kua Farmers App — Everything about farming in one place</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --green:#092b1d;
+        --green-2:#0e3d29;
+        --green-soft:#eef5f1;
+        --green-line:#d7e6dd;
+        --gold:#D4AF37;
+        --gold-dark:#a8841f;
+        --gold-soft:#faf3dc;
+        --ink:#14231c;
+        --muted:#4c5f55;
+        --white:#ffffff;
+        --radius:14px;
+      }
+      *{box-sizing:border-box;}
+      html{scroll-behavior:smooth;}
+      body{
+        margin:0;
+        background:var(--white);
+        color:var(--ink);
+        font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+        font-size:17px;
+        line-height:1.6;
+        -webkit-font-smoothing:antialiased;
+      }
+      h1,h2,h3{font-family:"Archivo",system-ui,sans-serif;line-height:1.12;margin:0;color:var(--green);}
+      p{margin:0;}
+      a{color:var(--green);}
+      img{max-width:100%;display:block;}
+      .wrap{max-width:1120px;margin:0 auto;padding:0 20px;}
 
-  <!-- ============ ONBOARDING ============ -->
-  <section id="onboarding" class="screen" hidden>
-    <div class="onboard-wrap">
-      <img class="onboard-logo" src="assets/kua-farmers-app-logo-icon.png" alt="Kua Farmers App logo" width="104" height="104">
-      <h1 class="onboard-title">Welcome to <span class="gold">Kua</span></h1>
-      <p class="onboard-sub">Your whole farm in your pocket — animals, ponds, crops, stock and money. Made for farmers, and it works offline.</p>
+      /* ---------- Buttons (flat, no arrows) ---------- */
+      .btn{
+        display:inline-flex;align-items:center;justify-content:center;gap:10px;
+        min-height:52px;padding:14px 28px;border-radius:10px;
+        font-family:"Archivo",sans-serif;font-weight:700;font-size:16px;
+        text-decoration:none;border:2px solid transparent;cursor:pointer;
+        transition:background .15s ease,border-color .15s ease,color .15s ease;
+      }
+      .btn-gold{background:var(--gold);color:var(--green);}
+      .btn-gold:hover{background:#c29e2b;}
+      .btn-green{background:var(--green);color:#fff;}
+      .btn-green:hover{background:var(--green-2);}
+      .btn-outline{background:#fff;border-color:var(--green);color:var(--green);}
+      .btn-outline:hover{background:var(--green-soft);}
+      .btn-white{background:#fff;color:var(--green);}
+      .btn-white:hover{background:var(--gold-soft);}
 
-      <form id="onboardForm" novalidate>
-        <label class="field-label" for="obName">Your name</label>
-        <input class="input" id="obName" type="text" placeholder="Your full name" autocomplete="name" required>
+      /* ---------- Top bar ---------- */
+      .topbar{
+        position:sticky;top:0;z-index:50;background:rgba(255,255,255,.96);
+        border-bottom:1px solid var(--green-line);
+      }
+      .topbar-in{display:flex;align-items:center;gap:14px;padding-top:10px;padding-bottom:10px;}
+      .brand{display:flex;align-items:center;gap:11px;text-decoration:none;}
+      .brand img{width:42px;height:42px;border-radius:9px;}
+      .brand-name{font-family:"Archivo",sans-serif;font-weight:800;font-size:19px;color:var(--green);line-height:1.1;}
+      .brand-name small{display:block;font-family:"Public Sans",sans-serif;font-weight:600;font-size:11.5px;color:var(--muted);letter-spacing:.04em;}
+      .nav{margin-left:auto;display:flex;align-items:center;gap:4px;}
+      .nav a.navlink{
+        text-decoration:none;color:var(--ink);font-weight:600;font-size:15px;
+        padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;border-radius:8px;
+      }
+      .nav a.navlink:hover{background:var(--green-soft);}
+      .nav .btn{min-height:44px;padding:10px 20px;font-size:15px;margin-left:8px;}
+      @media (max-width:640px){
+        .nav a.navlink{display:none;}
+        .brand-name{font-size:17px;white-space:nowrap;}
+        .brand-name small{display:none;}
+        .nav .btn{padding:10px 16px;}
+      }
 
-        <label class="field-label" for="obFarm">Farm name</label>
-        <input class="input" id="obFarm" type="text" placeholder="e.g. Green Valley Farm" autocomplete="organization" required>
+      /* ---------- Hero ---------- */
+      .hero{background:var(--green);color:#fff;overflow:hidden;}
+      .hero-in{
+        display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;
+        padding-top:64px;padding-bottom:72px;
+      }
+      .hero .logo-big{width:118px;height:118px;border-radius:24px;margin-bottom:26px;box-shadow:0 10px 30px rgba(0,0,0,.35);}
+      .hero .madefor{
+        display:inline-block;background:rgba(212,175,55,.16);color:var(--gold);
+        font-weight:700;font-size:13.5px;letter-spacing:.09em;text-transform:uppercase;
+        padding:7px 14px;border-radius:999px;margin-bottom:20px;
+      }
+      .hero h1{color:#fff;font-size:clamp(38px,5.4vw,58px);font-weight:900;letter-spacing:-.01em;margin-bottom:18px;}
+      .hero h1 .gold{color:var(--gold);}
+      .hero p.lede{font-size:19px;color:#cfe0d6;max-width:32em;margin-bottom:30px;}
+      .hero-cta{display:flex;flex-wrap:wrap;gap:14px;}
+      .hero-points{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:30px;color:#cfe0d6;font-size:15px;font-weight:600;}
+      .hero-points span{display:inline-flex;align-items:center;gap:8px;}
+      .hero-points svg{flex:none;}
 
-        <label class="field-label" for="obCountry">Country — sets your currency</label>
-        <select class="input" id="obCountry" required>
-          <option value="" selected>Select your country</option>
-        </select>
+      /* phone mock — Samsung Galaxy S26 */
+      .phone-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;}
+      .phone-caption{color:#cfe0d6;font-size:15px;font-weight:600;text-align:center;max-width:32em;}
+      .phone{
+        position:relative;width:min(320px,86vw);
+        background:linear-gradient(160deg,#3a3f45 0%,#17191c 22%,#26292e 55%,#101214 100%);
+        border-radius:46px;padding:9px;
+        box-shadow:0 30px 60px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.14);
+        transform:rotate(2deg);
+      }
+      /* side keys — power and volume rocker on the right edge */
+      .phone .key{
+        position:absolute;right:-3px;width:3px;border-radius:0 2px 2px 0;
+        background:linear-gradient(90deg,#101214,#3a3f45);
+      }
+      .phone .key-power{top:150px;height:52px;}
+      .phone .key-vol{top:216px;height:92px;}
+      .phone-screen{
+        position:relative;background:#000;border-radius:38px;overflow:hidden;
+        aspect-ratio:1016/2048;
+      }
+      .phone-screen img{
+        width:100%;height:100%;object-fit:cover;object-position:top center;display:block;
+      }
+      /* centered punch-hole selfie camera */
+      .phone .cam{
+        position:absolute;top:12px;left:50%;transform:translateX(-50%);
+        width:13px;height:13px;border-radius:50%;z-index:2;
+        background:radial-gradient(circle at 38% 35%,#2e4a66 0 2px,#0b1520 4px,#000 70%);
+        box-shadow:0 0 0 2px rgba(0,0,0,.55),inset 0 0 2px rgba(255,255,255,.25);
+      }
+      @media (max-width:880px){
+        .hero-in{grid-template-columns:1fr;padding-top:44px;padding-bottom:120px;gap:40px;}
+        .phone{transform:none;}
+      }
 
-        <div id="obRegionRow" hidden>
-          <label class="field-label" for="obRegion">Region</label>
-          <select class="input" id="obRegion"></select>
-        </div>
+      /* ---------- Ghana strip ---------- */
+      .ghana{background:var(--gold-soft);border-bottom:1px solid #eadfae;}
+      .ghana-in{display:flex;align-items:center;gap:14px;padding-top:16px;padding-bottom:16px;flex-wrap:wrap;}
+      .ghana .flag{display:inline-flex;border-radius:4px;overflow:hidden;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.12);}
+      .ghana p{font-weight:600;color:#5c4a08;font-size:15.5px;}
+      .ghana p strong{color:var(--green);}
 
-        <label class="field-label" for="obTown">Town / city</label>
-        <select class="input" id="obTown" required>
-          <option value="" selected>Select your country first</option>
-        </select>
-        <p class="field-hint">Pick the town nearest your farm — the weather shown is for that town. If yours isn't listed, pick the nearest one.</p>
+      /* ---------- Sections ---------- */
+      section.block{padding:76px 0;}
+      section.block.alt{background:var(--green-soft);}
+      .sec-head{max-width:640px;margin-bottom:44px;}
+      .sec-head h2{font-size:clamp(28px,3.6vw,38px);font-weight:800;margin-bottom:12px;}
+      .sec-head p{color:var(--muted);font-size:17.5px;}
 
-        <h2 class="onboard-types-title">What kind of farmer are you?</h2>
-        <p class="onboard-types-sub">Pick one or more — Kua shapes itself around your farm.</p>
-        <div class="type-grid" id="obTypes">
-          <button type="button" class="type-card" data-type="crop">
-            <span class="type-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22V10M12 10C12 6 9 3 4 3c0 5 3 7 8 7zm0 0c0-4 3-7 8-7 0 5-3 7-8 7z"/></svg></span>
-            <span class="type-name">Crop</span>
-            <span class="type-desc">Fields and harvests</span>
-          </button>
-          <button type="button" class="type-card" data-type="livestock">
-            <span class="type-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 16c-1 0-2-1-2-2s1-2 2-2 2 1 2 2-1 2-2 2zm16 0c-1 0-2-1-2-2s1-2 2-2 2 1 2 2-1 2-2 2zM6 14l2-5h8l2 5M9 9V7m6 2V7M7 14v4m10-4v4M9 18h6"/></svg></span>
-            <span class="type-name">Livestock</span>
-            <span class="type-desc">Animals and records</span>
-          </button>
-          <button type="button" class="type-card" data-type="fish">
-            <span class="type-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12c3-4 7-6 10-6 4 0 7 3 8 6-1 3-4 6-8 6-3 0-7-2-10-6zm10-2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></span>
-            <span class="type-name">Fish</span>
-            <span class="type-desc">Ponds, catfish, tilapia</span>
-          </button>
-          <button type="button" class="type-card" data-type="mixed">
-            <span class="type-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-2 3m2-3l2 3M12 21l-2-3m2 3l2-3M3 12l3-2m-3 2l3 2M21 12l-3-2m3 2l-3 2"/></svg></span>
-            <span class="type-name">Mixed</span>
-            <span class="type-desc">More than one kind</span>
-          </button>
-        </div>
+      /* features */
+      .features{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;}
+      .feature{
+        background:#fff;border:1px solid var(--green-line);border-radius:var(--radius);
+        padding:26px 24px;
+      }
+      section.alt .feature{border-color:#cfe0d5;}
+      .feature .icon{
+        width:52px;height:52px;border-radius:12px;background:var(--green);
+        display:flex;align-items:center;justify-content:center;margin-bottom:16px;
+      }
+      .feature h3{font-size:19px;font-weight:800;margin-bottom:8px;}
+      .feature p{color:var(--muted);font-size:15.5px;}
+      @media (max-width:960px){ .features{grid-template-columns:repeat(2,1fr);} }
+      @media (max-width:600px){ .features{grid-template-columns:1fr;} section.block{padding:56px 0;} }
 
-        <p class="field-label">Your farm logo — it becomes your profile picture and prints on your invoices</p>
-        <div class="logo-upload">
-          <div id="obLogoPreview" class="logo-preview logo-preview--empty"><span>No logo yet</span></div>
-          <div>
-            <label class="btn btn-ghost" for="obLogoInput">Upload logo</label>
-            <input id="obLogoInput" type="file" accept="image/*" hidden>
-          </div>
-        </div>
+      /* steps */
+      .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;}
+      .step{background:var(--green);border-radius:var(--radius);padding:30px 26px;color:#fff;}
+      .step .num{
+        font-family:"Archivo",sans-serif;font-weight:900;font-size:15px;color:var(--green);
+        background:var(--gold);width:38px;height:38px;border-radius:50%;
+        display:flex;align-items:center;justify-content:center;margin-bottom:18px;
+      }
+      .step h3{color:#fff;font-size:20px;font-weight:800;margin-bottom:8px;}
+      .step p{color:#cfe0d6;font-size:15.5px;}
+      @media (max-width:820px){ .steps{grid-template-columns:1fr;} }
 
-        <p class="form-error" id="obError" role="alert" hidden></p>
-        <button class="btn btn-primary btn-block" type="submit">Start farming</button>
-        <p class="fineprint">Your records stay on your phone. No account needed.</p>
-        <p class="fineprint ob-free">Free for up to 15 animals. No card needed. Works without internet.</p>
-        <div class="ob-feats"><div>One-tap sale<span>Sell produce and the cash book &amp; stock update themselves</span></div><div>QR tag per animal<span>Vaccinations, heat and breeding in one scan</span></div><div>Invoices with your logo<span>Professional, on every sale.</span></div><div>Prices &amp; weather daily<span>Maize, catfish and tilapia on your home screen</span></div></div>
-        <p class="fineprint ob-policies center">By starting, you agree to our <a href="privacy.html">Privacy Policy</a> and <a href="terms.html">Terms of Service</a>.</p>
-      </form>
-    </div>
-  </section>
+      /* pricing */
+      .plans{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:860px;}
+      .plan{border:1px solid var(--green-line);border-radius:var(--radius);padding:32px 30px;background:#fff;display:flex;flex-direction:column;}
+      .plan.pro{background:var(--green);color:#fff;border-color:var(--green);}
+      .plan .plan-name{font-family:"Archivo",sans-serif;font-weight:800;font-size:15px;letter-spacing:.07em;text-transform:uppercase;}
+      .plan .price{font-family:"Archivo",sans-serif;font-weight:900;font-size:44px;margin:12px 0 2px;color:var(--green);}
+      .plan.pro .price{color:#fff;}
+      .plan .per{color:var(--muted);font-size:15px;margin-bottom:22px;}
+      .plan.pro .per{color:#bcd2c4;}
+      .plan ul{list-style:none;margin:0 0 28px;padding:0;display:grid;gap:11px;font-size:15.5px;}
+      .plan li{display:flex;gap:10px;align-items:flex-start;}
+      .plan li svg{flex:none;margin-top:3px;}
+      .plan .btn{margin-top:auto;}
+      .plan .tag{
+        align-self:flex-start;background:var(--gold);color:var(--green);
+        font-size:12.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
+        padding:5px 12px;border-radius:999px;margin-bottom:16px;
+      }
+      .pay-note{margin-top:22px;max-width:860px;background:var(--gold-soft);border:1px solid #eadfae;border-radius:var(--radius);padding:18px 22px;font-size:15.5px;color:#5c4a08;}
+      .pay-note strong{color:var(--green);}
+      @media (max-width:700px){ .plans{grid-template-columns:1fr;} }
 
-  <!-- ============ APP ============ -->
-  <div id="app" hidden>
-    <header class="app-header">
-      <button class="hdr-avatar" id="hdrAvatar" type="button" aria-label="Open profile"><span id="hdrAvatarInitial">K</span></button>
-      <div class="hdr-titles">
-        <span class="hdr-greet" id="hdrGreet">Good morning</span>
-        <span class="hdr-name" id="hdrName">My farm</span>
+      /* FAQ */
+      .faq{max-width:760px;display:grid;gap:12px;}
+      .faq details{background:#fff;border:1px solid var(--green-line);border-radius:var(--radius);padding:4px 24px;}
+      .faq summary{
+        cursor:pointer;font-family:"Archivo",sans-serif;font-weight:700;font-size:17.5px;color:var(--green);
+        padding:16px 0;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:16px;list-style:none;
+      }
+      .faq summary::-webkit-details-marker{display:none;}
+      .faq summary .chev{flex:none;transition:transform .2s ease;}
+      .faq details[open ] summary .chev{transform:rotate(180deg);}
+      .faq details p{color:var(--muted);padding:0 0 20px;font-size:16px;}
+
+      /* final CTA */
+      .final{background:var(--green);color:#fff;text-align:center;}
+      .final h2{color:#fff;font-size:clamp(28px,4vw,40px);font-weight:900;margin-bottom:14px;}
+      .final p{color:#cfe0d6;max-width:34em;margin:0 auto 30px;font-size:17.5px;}
+      .final .hero-cta{justify-content:center;}
+      .final .contact-line{margin-top:34px;font-size:15.5px;color:#bcd2c4;}
+      .final .contact-line a{color:var(--gold);font-weight:700;text-decoration:none;}
+      .final .contact-line a:hover{text-decoration:underline;}
+
+      /* footer */
+      footer{background:var(--green);color:#bcd2c4;border-top:1px solid rgba(212,175,55,.35);}
+      .foot-in{display:flex;flex-wrap:wrap;gap:18px 34px;align-items:center;padding-top:28px;padding-bottom:34px;font-size:14.5px;}
+      .foot-in .brand-name{color:#fff;}
+      .foot-in .brand-name small{color:#bcd2c4;}
+      .foot-links{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px 22px;}
+      .foot-links a{color:#bcd2c4;text-decoration:none;font-weight:600;padding:8px 2px;min-height:36px;display:inline-flex;align-items:center;}
+      .foot-links a:hover{color:var(--gold);}
+      .foot-base{border-top:1px solid rgba(255,255,255,.12);padding:16px 0 22px;font-size:13.5px;color:#8fae9c;}
+
+      /* ---------- WhatsApp contact ---------- */
+      .final .wa-line{
+        margin:26px auto 0;max-width:34em;font-size:16.5px;color:#cfe0d6;
+      }
+      .final .wa-line a{color:var(--gold);font-weight:700;text-decoration:none;white-space:nowrap;}
+      .final .wa-line a:hover{text-decoration:underline;}
+      .wa-float{
+        position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:60;
+        display:inline-flex;align-items:center;gap:10px;
+        min-height:56px;padding:12px 20px 12px 16px;border-radius:999px;
+        background:#25D366;color:#06281a;text-decoration:none;
+        font-family:"Archivo",sans-serif;font-weight:800;font-size:15.5px;
+        box-shadow:0 10px 28px rgba(6,40,26,.35);
+        transition:background .15s ease;
+      }
+      .wa-float:hover{background:#1fb857;}
+      .wa-float svg{flex:none;}
+      @media (max-width:480px){
+        .wa-float{right:14px;padding:12px;font-size:14.5px;}
+        .wa-float .wa-label{display:none;}
+        .hero-points{font-size:14px;}
+        footer{padding-bottom:90px;}
+      }
+
+      @media (prefers-reduced-motion: reduce){
+        html{scroll-behavior:auto;}
+        .faq summary .chev{transition:none;}
+        .wa-float{transition:none;}
+      }
+    </style>
+  </head>
+  <body>
+
+    <!-- Top bar -->
+    <header class="topbar">
+      <div class="wrap topbar-in">
+        <a class="brand" href="#top" aria-label="Kua Farmers App — home">
+          <img src="assets/kua-logo-icon.png" alt="Kua Farmers App logo" />
+          <span class="brand-name">Kua Farmers App<small>MADE FOR FARMERS</small></span>
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a class="navlink" href="#features">Features</a>
+          <a class="navlink" href="#how">How it works</a>
+          <a class="navlink" href="#pricing">Pricing</a>
+          <a class="navlink" href="#faq">FAQ</a>
+          <a class="btn btn-green" href="https://kuafarmersapp.com/app/">Open the app</a>
+        </nav>
       </div>
-      <span class="hdr-offline"><span class="hdr-offline-dot" aria-hidden="true"></span>Offline ready</span>
-      <button class="hdr-bell" id="hdrBell" type="button" aria-label="Go to reminders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a5 5 0 0 1 5 5c0 4 1 5 1 5H6s1-1 1-5a5 5 0 0 1 5-5zM10 19a2 2 0 0 0 4 0"/></svg><span class="hdr-bell-dot" id="hdrBellDot" hidden></span></button>
     </header>
 
-    <main id="main">
-      <!-- HOME -->
-      <section id="screen-home" class="screen">
-        <div class="card weather-card">
-          <div class="weather-top">
-            <div>
-              <p class="weather-place" id="weatherPlace">—</p>
-              <p class="weather-date" id="weatherDate">—</p>
-              <div class="weather-temp-row">
-                <p class="weather-temp" id="weatherTemp">—</p>
-                <p class="weather-cond" id="weatherCond">—</p>
-              </div>
-              <div class="weather-chips" id="weatherChips"></div>
-            </div>
-            <span class="weather-ico" id="weatherIco" aria-hidden="true"></span>
-          </div>
-          <div class="weather-forecast" id="weatherForecast" hidden></div>
-          <p class="weather-updated" id="weatherUpdated" hidden></p>
-          <p class="weather-credit" id="weatherCredit" hidden>Data from <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a></p>
-          <p class="sample-note" id="weatherSampleNote">Sample weather — live forecasts come with the next update.</p>
-        </div>
+    <main id="top">
 
-        <div class="card">
-          <div class="card-head"><p class="card-eyebrow">Today's market prices</p><span class="pill market-chip" id="marketChip">—</span></div>
-          <div id="priceList" class="price-list"></div>
-          <p class="sample-note">Sample prices — for demonstration. Live prices come with the next update.</p>
-        </div>
-
-        <div class="money-row">
-          <div class="card money-cell"><p class="money-label">Earned</p><p class="money-value green" id="moneyEarned">—</p></div>
-          <div class="card money-cell"><p class="money-label">Spent</p><p class="money-value" id="moneySpent">—</p></div>
-          <div class="card money-cell money-cell-dark"><p class="money-label">Profit</p><p class="money-value" id="moneyProfit">—</p></div>
-        </div>
-
-        <div class="quick-actions">
-          <button class="quick-action quick-action-gold" id="qaSale" type="button"><span class="quick-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1-1.5-2-3-2s-3 .8-3 2 1 1.5 3 2 3 1 3 2-1.5 2-3 2-3-.8-3-2"/></svg></span><span>Sell</span></button>
-          <button class="quick-action" id="qaAdd" type="button"><span class="quick-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span>Add</span></button>
-          <button class="quick-action" id="qaInvoice" type="button"><span class="quick-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg></span><span>Invoice</span></button>
-          <button class="quick-action" id="qaReminder" type="button"><span class="quick-action-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Reminder</span></button>
-        </div>
-
-        <div class="card" id="remindersCard">
-          <div class="card-head"><p class="card-eyebrow">Reminders</p><button class="btn btn-ghost btn-small" id="addReminderBtn" type="button">Add new</button></div>
-          <ul id="reminderList" class="list-plain"></ul>
-        </div>
-
-        <p class="farm-tiles-title">My farm at a glance</p>
-        <div class="farm-tiles" id="farmTiles">
-          <button class="farm-tile" id="tileAnimals" type="button"><span class="farm-tile-value" id="tileAnimalsValue">0 animals</span><span class="farm-tile-sub" id="tileAnimalsSub">No animals yet</span></button>
-          <button class="farm-tile" id="tileFish" type="button"><span class="farm-tile-value" id="tileFishValue">0 fish</span><span class="farm-tile-sub" id="tileFishSub">No fish yet</span></button>
-          <button class="farm-tile" id="tilePlots" type="button"><span class="farm-tile-value" id="tilePlotsValue">0 plots</span><span class="farm-tile-sub" id="tilePlotsSub">No plots yet</span></button>
-          <button class="farm-tile" id="tileStock" type="button"><span class="farm-tile-value" id="tileStockValue">0 items</span><span class="farm-tile-sub" id="tileStockSub">No items yet</span></button>
-        </div>
-      </section>
-
-      <!-- RECORDS -->
-      <section id="screen-records" class="screen" hidden>
-        <h2 class="screen-title">Farm records</h2>
-        <p class="screen-sub">Every animal, pond and plot — with photos and history.</p>
-        <div class="seg" role="tablist" aria-label="Record types">
-          <button class="seg-btn" data-rec="animals" role="tab" type="button">Livestock</button>
-          <button class="seg-btn" data-rec="ponds" role="tab" type="button">Fish ponds</button>
-          <button class="seg-btn" data-rec="crops" role="tab" type="button">Crops</button>
-        </div>
-        <button class="btn btn-gold btn-block" id="scanQrBtn" type="button">Scan QR tag</button>
-
-        <div id="rec-animals" class="rec-pane">
-          <p class="plan-note" id="animalPlanNote"></p>
-          <ul id="animalList" class="list-cards"></ul>
-          <button class="btn btn-primary btn-block" id="addAnimalBtn" type="button">+ Add animal</button>
-        </div>
-        <div id="rec-ponds" class="rec-pane" hidden>
-          <ul id="pondList" class="list-cards"></ul>
-          <button class="btn btn-primary btn-block" id="addPondBtn" type="button">+ Add pond</button>
-        </div>
-        <div id="rec-crops" class="rec-pane" hidden>
-          <ul id="plotList" class="list-cards"></ul>
-          <button class="btn btn-primary btn-block" id="addPlotBtn" type="button">+ Add crop plot</button>
-        </div>
-      </section>
-
-      <!-- STOCK -->
-      <section id="screen-stock" class="screen" hidden>
-        <h2 class="screen-title">Stock and inventory</h2>
-        <p class="screen-sub">Feed, seed, medicine, tools and produce — what's on hand, and what's running low.</p>
-        <div id="lowStockBanner" class="low-banner" hidden></div>
-        <ul id="stockList" class="list-cards"></ul>
-        <button class="btn btn-primary btn-block" id="addStockBtn" type="button">Add stock item</button>
-      </section>
-
-      <!-- MONEY -->
-      <section id="screen-money" class="screen" hidden>
-        <h2 class="screen-title">Money</h2>
-        <p class="screen-sub">Spent, earned and profit — kept simple.</p>
-        <div class="money-row">
-          <div class="card money-cell"><p class="money-label">Earned</p><p class="money-value green" id="mEarned">—</p></div>
-          <div class="card money-cell"><p class="money-label">Spent</p><p class="money-value" id="mSpent">—</p></div>
-          <div class="card money-cell money-cell-dark"><p class="money-label">Profit</p><p class="money-value" id="mProfit">—</p></div>
-        </div>
-
-        <div class="btn-row">
-          <button class="btn btn-gold" id="recordSaleBtn" type="button">Record a sale</button>
-          <button class="btn btn-ghost" id="addExpenseBtn" type="button">Add expense</button>
-        </div>
-        <button class="btn btn-primary btn-block" id="addInvoiceBtn" type="button" style="margin:10px 0 14px">Create invoice / receipt</button>
-
-        <div class="card">
-          <div class="card-head"><p class="card-eyebrow">Cash book</p></div>
-          <ul id="cashList" class="list-plain"></ul>
-        </div>
-
-        <div class="card">
-          <div class="card-head"><p class="card-eyebrow">Invoices and receipts</p></div>
-          <ul id="invoiceList" class="list-plain"></ul>
-        </div>
-      </section>
-
-      <!-- PROFILE -->
-      <section id="screen-profile" class="screen" hidden>
-        <h2 class="screen-title">Profile</h2>
-        <div class="card profile-card">
-          <div id="profileLogo" class="profile-logo profile-logo--initials"><span>K</span></div>
+      <!-- Hero -->
+      <section class="hero">
+        <div class="wrap hero-in">
           <div>
-            <p class="profile-name" id="profileName">—</p>
-            <p class="profile-meta" id="profileMeta">—</p>
+            <img class="logo-big" src="assets/kua-logo.png" alt="Kua Farmers App logo — a white letter K with a leaf and a goat on deep green" />
+            <span class="madefor">Made for farmers</span>
+            <h1>Everything about farming in <span class="gold">one place</span></h1>
+            <p class="lede">Your animals, fish ponds, crops, money and sales — all kept in one simple app on your phone. No notebook to lose, no records to forget.</p>
+            <div class="hero-cta">
+              <a class="btn btn-gold" href="https://kuafarmersapp.com/app/">Open the app</a>
+            </div>
+            <div class="hero-points">
+              <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5 10 18 20 6" stroke="#D4AF37" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Free to start</span>
+              <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5 10 18 20 6" stroke="#D4AF37" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Opens in your browser — no download</span>
+              <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5 10 18 20 6" stroke="#D4AF37" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Works offline after first load</span>
+            </div>
           </div>
-          <button class="btn btn-ghost btn-small" id="editProfileBtn" type="button">Edit</button>
-          <p class="profile-types-chip" id="profileTypes">—</p>
-        </div>
-
-        <div class="card">
-          <p class="card-eyebrow">Farm settings</p>
-          <div class="settings-list">
-            <button class="settings-row" type="button" id="settingsLogoBtn"><span class="settings-text"><strong>Farm logo &amp; photo</strong><span class="settings-sub">Shows on your profile and every invoice</span></span></button>
-            <button class="settings-row" type="button" id="settingsCountryBtn"><span class="settings-text"><strong>Country &amp; currency</strong><span class="settings-sub" id="settingsCountrySub">—</span></span></button>
-            <button class="settings-row" type="button" id="settingsTypesBtn"><span class="settings-text"><strong>My farming types</strong><span class="settings-sub" id="settingsTypesSub">—</span></span></button>
-            <button class="settings-row" type="button" id="settingsOfflineBtn"><span class="settings-text"><strong>Offline-first</strong><span class="settings-sub">Records save on this phone — no internet needed.</span></span></button>
-          </div>
-        </div>
-
-        <div class="card plan-card">
-          <p class="card-eyebrow">Your plan</p>
-          <p class="plan-name" id="planName">Free plan</p>
-          <p class="plan-desc" id="planDesc">15 animals included.</p>
-          <div class="plan-progress" id="planProgress"><div class="plan-progress-fill" id="planProgressFill" style="width:0%"></div></div>
-          <button class="btn btn-gold btn-block" id="upgradeBtn" type="button">Go unlimited — $2.99 / month</button>
-        </div>
-
-        <div class="card">
-          <p class="card-eyebrow">Install the app</p>
-          <p class="card-sub">Add Kua to your home screen so it opens like a real app, even offline.</p>
-          <button class="btn btn-primary btn-block" id="installBtn" type="button" hidden>Install app</button>
-          <button class="btn btn-ghost btn-block" id="installGuideBtn" type="button">How to install</button>
-        </div>
-
-        <div class="card">
-          <p class="card-eyebrow">Your data</p>
-          <p class="card-sub">Your records stay on this phone. Back them up any time.</p>
-          <div class="btn-row">
-            <button class="btn btn-ghost" id="exportBtn" type="button">Back up data</button>
-            <button class="btn btn-ghost" id="importBtn" type="button">Restore</button>
-            <input id="importInput" type="file" accept="application/json,.json" hidden>
-          </div>
-          <button class="btn btn-danger-ghost btn-block" id="resetBtn" type="button">Erase all my data</button>
-        </div>
-
-        <div class="card">
-          <p class="card-eyebrow">Contact us</p>
-          <div class="settings-list">
-            <a class="settings-row" href="mailto:help@kuafarmersapp.com"><span class="settings-text"><strong>Email us</strong><span class="settings-sub">help@kuafarmersapp.com</span></span></a>
-            <a class="settings-row" href="https://wa.me/233243150433" target="_blank" rel="noopener"><span class="settings-text"><strong>WhatsApp</strong><span class="settings-sub">+233 24 315 0433</span></span></a>
+          <div class="phone-stage">
+            <div class="phone" role="img" aria-label="A Samsung Galaxy S26 showing the Kua Farmers App home screen — today's weather for Accra, Ghana, with the three-day forecast, and today's market prices for maize and catfish">
+              <span class="key key-power" aria-hidden="true"></span>
+              <span class="key key-vol" aria-hidden="true"></span>
+              <div class="phone-screen">
+                <img src="assets/app-home.jpg" alt="" width="1016" height="2048" />
+                <span class="cam" aria-hidden="true"></span>
+              </div>
+            </div>
+            <p class="phone-caption">Sample prices — live prices coming soon</p>
           </div>
         </div>
-
-        <div class="card">
-          <p class="card-eyebrow">Policies</p>
-          <div class="settings-list">
-            <a class="settings-row" href="privacy.html"><span class="settings-text"><strong>Privacy Policy</strong><span class="settings-sub">What Kua stores, and what it never collects</span></span></a>
-            <a class="settings-row" href="terms.html"><span class="settings-text"><strong>Terms of Service</strong><span class="settings-sub">Plans, payments, cancellations and your records</span></span></a>
-          </div>
-        </div>
-
-        <p class="fineprint center">Kua Farmers App · Made for farmers · Works offline</p>
       </section>
+
+      <!-- Ghana launch note -->
+      <div class="ghana">
+        <div class="wrap ghana-in">
+          <span class="flag" aria-hidden="true">
+            <svg width="40" height="27" viewBox="0 0 40 27"><rect width="40" height="9" fill="#CE1126"/><rect y="9" width="40" height="9" fill="#FCD116"/><rect y="18" width="40" height="9" fill="#006B3F"/><path d="M20 10.2l.94 1.9 2.1.3-1.52 1.48.36 2.09L20 14.98l-1.88.99.36-2.09-1.52-1.48 2.1-.3z" fill="#000"/></svg>
+          </span>
+          <p><strong>Launching in Ghana Soon!</strong> Made for farmers. Built for growth.</p>
+        </div>
+      </div>
+
+      <!-- Features -->
+      <section class="block" id="features">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>Everything your farm needs, made simple</h2>
+            <p>Professional tools for your animals, ponds, crops, money and sales — clear to use, with no complicated software.</p>
+          </div>
+          <div class="features">
+
+            <article class="feature">
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" stroke="#D4AF37" stroke-width="2"/><rect x="14" y="3" width="7" height="7" rx="1.5" stroke="#D4AF37" stroke-width="2"/><rect x="3" y="14" width="7" height="7" rx="1.5" stroke="#D4AF37" stroke-width="2"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 18h1.5" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/></svg></div>
+              <h3>One QR tag for every animal</h3>
+              <p>Each animal gets its own QR tag. Scan it to see its full record — vaccination history, breeding and more — right there on your phone.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 15c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/><path d="M3 20c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/><path d="M7 9c2.5-3 6.5-3 9.5 0-1 1.8-2.6 2.7-4.7 2.7S8.2 10.8 7 9Z" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M16.5 9l2.5-1.8v3.6L16.5 9Z" fill="#D4AF37"/></svg></div>
+              <h3>Fish ponds — catfish &amp; tilapia</h3>
+              <p>Keep a record for every pond — stocking dates, the feeding log and the harvest window — so you always know when your fish are ready.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21v-8" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/><path d="M12 13c0-3.5-2.8-5.5-7-5.5 0 4.2 2.3 6.5 7 5.5Z" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M12 11c0-3 2.2-4.8 6-4.8 0 3.6-1.9 5.6-6 4.8Z" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M4 21h16" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <h3>Crop plots</h3>
+              <p>Write down what you planted, where, and when. Follow each plot from planting day all the way to harvest.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3h12a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 0 1 2-2Z" transform="translate(-1 0)" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M8 8h7M8 12h7" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <h3>A simple cash book</h3>
+              <p>Record money in and money out as it happens. No accounting knowledge is needed — simply write it down, and Kua keeps the records for you.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8l9-4 9 4v8l-9 4-9-4V8Z" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M3 8l9 4 9-4M12 12v8" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M17.5 3.5 21 6" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <h3>Stock &amp; inventory</h3>
+              <p>Know what feed, medicine and supplies you have on hand — and get a low-stock alert before you run out.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.8 22 19 10h-6.5L13 2Z" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/></svg></div>
+              <h3>One-tap sale</h3>
+              <p>Sold an animal, a bag of maize or a crate of eggs? Record the sale with one tap and it goes straight into your money records.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 2h9l4 4v16H6V2Z" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M15 2v4h4" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M9 12h6M9 16h6" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <h3>Invoices &amp; receipts with your logo</h3>
+              <p>Send your buyer a proper invoice or receipt with your own farm logo — professional in appearance, and ready in seconds.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 13 6 9Z" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M10 19a2.2 2.2 0 0 0 4 0" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <h3>Reminders that help</h3>
+              <p>Kua reminds you when a vaccination is due, when it is feeding time, and when a harvest window is opening — so nothing slips by.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3.4" stroke="#D4AF37" stroke-width="2"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/><path d="M4 21.5h16" stroke="#D4AF37" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 4"/></svg></div>
+              <h3>Market prices and weather, first thing</h3>
+              <p>Your home screen shows market prices and the weather, so you can plan your day and your selling before you leave home. Sample prices for now — live prices coming soon.</p>
+            </article>
+
+            <article class="feature">
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M2 20h20" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <h3>Know your profit</h3>
+              <p>One simple money screen shows what you have spent, what you have earned, and your profit — no guessing at the end of the season.</p>
+            </article>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <section class="block alt" id="how">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>Start in three simple steps</h2>
+            <p>Free to start. If you can use a phone, you can use Kua.</p>
+          </div>
+          <div class="steps">
+            <div class="step">
+              <div class="num">1</div>
+              <h3>Open the app</h3>
+              <p>Open it in your browser — no download needed. Install it on your phone later if you like.</p>
+            </div>
+            <div class="step">
+              <div class="num">2</div>
+              <h3>Set up your farm</h3>
+              <p>Give your farm a name, add your own logo if you have one, and you are ready. It takes about a minute.</p>
+            </div>
+            <div class="step">
+              <div class="num">3</div>
+              <h3>Add your animals &amp; crops</h3>
+              <p>Add your animals, ponds and plots, and start recording. Your farm records grow with you from day one.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pricing -->
+      <section class="block" id="pricing">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>Simple, honest pricing</h2>
+            <p>Start free. Upgrade only when your farm outgrows the free plan.</p>
+          </div>
+          <div class="plans">
+            <div class="plan">
+              <div class="plan-name">Free</div>
+              <div class="price">$0</div>
+              <div class="per">Free forever — no payment needed</div>
+              <ul>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Up to 15 animals</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything included — QR tags, ponds, crops, cash book, stock, sales and invoices</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Reminders, prices and weather on your home screen</li>
+              </ul>
+              <a class="btn btn-outline" href="https://kuafarmersapp.com/app/">Start farming free</a>
+            </div>
+            <div class="plan pro">
+              <span class="tag">For growing farms</span>
+              <div class="plan-name" style="color:var(--gold);">Kua Pro</div>
+              <div class="price">$2.99</div>
+              <div class="per">Per month, paid with PayPal — cancel anytime from your PayPal account</div>
+              <ul>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#D4AF37" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Unlimited animals — no 15-animal limit</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#D4AF37" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything in Free — QR tags, ponds, crops, cash book, stock, sales and invoices</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#D4AF37" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>For farms growing past 15 animals — upgrade when you need it, cancel anytime</li>
+              </ul>
+              <a class="btn btn-gold" href="https://kuafarmersapp.com/app/#upgrade">Open the app</a>
+            </div>
+          </div>
+          <div class="pay-note">
+            <strong>Pay with PayPal.</strong> Kua Pro is $2.99 a month, paid through PayPal. In the app, tap Upgrade and pay with PayPal — you can cancel anytime from your PayPal account. The Free plan is fully open today, no payment needed.
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="block alt" id="faq">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>Questions farmers ask</h2>
+          </div>
+          <div class="faq">
+            <details>
+              <summary>Does it work on any phone?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9l7 7 7-7" stroke="#092b1d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+              <p>Yes. Kua is a web app — it opens in your phone's browser, so there is nothing to download and it works on any phone that can browse the web.</p>
+            </details>
+            <details>
+              <summary>Does it work offline?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9l7 7 7-7" stroke="#092b1d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+              <p>Yes. After the first load, Kua keeps working without internet — out on the farm, in the market, wherever you are.</p>
+            </details>
+            <details>
+              <summary>Where is my data?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9l7 7 7-7" stroke="#092b1d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+              <p>Your farm records stay on your phone. They are your records, kept on your own device.</p>
+            </details>
+            <details>
+              <summary>How do I pay for Kua Pro?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9l7 7 7-7" stroke="#092b1d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+              <p>In the app, tap Upgrade and pay $2.99 a month with PayPal. You can cancel anytime from your PayPal account.</p>
+            </details>
+            <details>
+              <summary>Is Kua in the Play Store?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9l7 7 7-7" stroke="#092b1d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+              <p>Not yet — and you do not need one. Kua runs as a web app: open it in your browser and add it to your home screen if you like, and it works just like an app.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- Final CTA + contact -->
+      <section class="block final">
+        <div class="wrap">
+          <h2>Your farm, in one place</h2>
+          <p>Open now — launching in Ghana first. Set up your farm and keep every record from today on. It is free to start.</p>
+          <div class="hero-cta">
+            <a class="btn btn-gold" href="https://kuafarmersapp.com/app/">Open the app</a>
+            <a class="btn btn-white" href="https://kuafarmersapp.com/app/">Start farming</a>
+          </div>
+          <p class="wa-line">In Ghana? Our official Ghana contact is on WhatsApp — message us any time at <a href="https://wa.me/233243150433?text=Hello%20Kua%20Farmers%20App%2C%20I%20have%20a%20question%20about%20the%20app." target="_blank" rel="noopener">+233 24 315 0433</a></p>
+          <p class="contact-line">Questions? Write to us at <a href="mailto:help@kuafarmersapp.com">help@kuafarmersapp.com</a></p>
+        </div>
+      </section>
+
     </main>
 
-    <section id="animalDetailPage" class="animal-detail-page" hidden aria-labelledby="animalDetailName">
-      <div class="animal-detail-top">
-        <button class="btn btn-ghost btn-small" type="button" id="animalDetailBack">Back</button>
-        <h2 id="animalDetailName">Animal</h2>
+    <!-- Footer -->
+    <footer>
+      <div class="wrap">
+        <div class="foot-in">
+          <a class="brand" href="#top" aria-label="Kua Farmers App — back to top">
+            <img src="assets/kua-logo-icon.png" alt="" width="38" height="38" style="border-radius:8px;" />
+            <span class="brand-name">Kua Farmers App<small>MADE FOR FARMERS</small></span>
+          </a>
+          <nav class="foot-links" aria-label="Footer">
+            <a href="#features">Features</a>
+            <a href="#how">How it works</a>
+            <a href="#pricing">Pricing</a>
+            <a href="#faq">FAQ</a>
+            <a href="https://kuafarmersapp.com/app/">Open the app</a>
+            <a href="https://kuafarmersapp.com/app/privacy.html">Privacy Policy</a>
+            <a href="https://kuafarmersapp.com/app/terms.html">Terms of Service</a>
+            <a href="https://wa.me/233243150433?text=Hello%20Kua%20Farmers%20App%2C%20I%20have%20a%20question%20about%20the%20app." target="_blank" rel="noopener">WhatsApp (Ghana): +233 24 315 0433</a>
+            <a href="mailto:help@kuafarmersapp.com">help@kuafarmersapp.com</a>
+          </nav>
+        </div>
+        <div class="foot-base">© 2026 Kua Farmers App. Made for farmers. Launching first in Ghana.<br />Cedi Wear is a partner company of Kua Farmers App, acting as the payment merchant for your subscription.</div>
       </div>
-      <div id="animalDetailBody"></div>
-    </section>
+    </footer>
 
-    <nav class="tabbar" aria-label="Main">
-      <button class="tab active" data-tab="home" type="button"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg></span><span>Home</span></button>
-      <button class="tab" data-tab="records" type="button"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg></span><span>My Farm</span></button>
-      <button class="tab" data-tab="stock" type="button"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10M19 17l2 2-2 2"/></svg></span><span>Stock</span></button>
-      <button class="tab" data-tab="money" type="button"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1-1.5-2-3-2s-3 .8-3 2 1 1.5 3 2 3 1 3 2-1.5 2-3 2-3-.8-3-2"/></svg></span><span>Money</span></button>
-      <button class="tab" data-tab="profile" type="button"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span><span>Profile</span></button>
-    </nav>
-  </div>
-</div>
+    <!-- WhatsApp chat button — official Ghana contact -->
+    <a class="wa-float" href="https://wa.me/233243150433?text=Hello%20Kua%20Farmers%20App%2C%20I%20have%20a%20question%20about%20the%20app." target="_blank" rel="noopener" aria-label="Chat with Kua Farmers App on WhatsApp — official Ghana contact, +233 24 315 0433">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="#06281a" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>
+      <span class="wa-label">Chat on WhatsApp</span>
+    </a>
 
-<!-- ============ SHEETS ============ -->
-<div id="sheetBackdrop" class="sheet-backdrop" hidden></div>
+    <!-- Kill-switch for the old root service worker: the app used to live
+         at the repo root with a worker scoped to "/". Registering the
+         root kill-switch here makes returning visitors' browsers drop
+         that old worker so the website is served at "/" instead. -->
+    <script>
+      if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').catch(function () {}); }
+    </script>
 
-<div class="sheet" id="sheet-animal-form" role="dialog" aria-modal="true" aria-labelledby="animalFormTitle" hidden>
-  <h3 id="animalFormTitle">Add animal</h3>
-  <form id="animalForm" novalidate>
-    <input type="hidden" id="animalId">
-    <label class="field-label" for="animalName">Animal name</label>
-    <input class="input" id="animalName" type="text" placeholder="e.g. Akosua" required>
-    <div class="form-row">
-      <div><label class="field-label" for="animalSpecies">Type</label>
-        <select class="input" id="animalSpecies"><option>Goat</option><option>Sheep</option><option>Cattle</option><option>Pig</option><option>Rabbit</option><option>Poultry</option><option>Other</option></select></div>
-      <div><label class="field-label" for="animalSex">Sex</label>
-        <select class="input" id="animalSex"><option>Female</option><option>Male</option></select></div>
-    </div>
-    <label class="field-label" for="animalDob">Born or bought</label>
-    <input class="input" id="animalDob" type="date">
-    <label class="field-label" for="animalNotes">Notes</label>
-    <textarea class="input" id="animalNotes" rows="2" placeholder="Anything to remember"></textarea>
-    <p class="form-error" id="animalError" role="alert" hidden></p>
-    <div class="btn-row"><button class="btn btn-primary" type="submit">Save animal</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
-  </form>
-</div>
-
-
-<div class="sheet" id="sheet-pond-form" role="dialog" aria-modal="true" aria-labelledby="pondFormTitle" hidden>
-  <h3 id="pondFormTitle">Add pond</h3>
-  <form id="pondForm" novalidate>
-    <input type="hidden" id="pondId">
-    <label class="field-label" for="pondName">Pond name</label>
-    <input class="input" id="pondName" type="text" placeholder="e.g. Pond 1" required>
-    <div class="form-row">
-      <div><label class="field-label" for="pondSpecies">Fish</label>
-        <select class="input" id="pondSpecies"><option value="catfish">Catfish</option><option value="tilapia">Tilapia</option></select></div>
-      <div><label class="field-label" for="pondCount">Fish stocked</label><input class="input" id="pondCount" type="number" min="0" step="1" placeholder="0"></div>
-    </div>
-    <label class="field-label" for="pondStocked">Stocking date</label>
-    <input class="input" id="pondStocked" type="date">
-    <label class="field-label" for="pondFeed">Feeding</label>
-    <input class="input" id="pondFeed" type="text" placeholder="e.g. Twice daily">
-    <label class="field-label" for="pondHarvest">Harvest by</label>
-    <input class="input" id="pondHarvest" type="date">
-    <label class="field-label" for="pondSize">Pond size <span class="optional">(optional)</span></label>
-    <input class="input" id="pondSize" type="text" placeholder="e.g. 10 m × 8 m">
-    <div class="form-row">
-      <div><label class="field-label" for="pondType">Pond type <span class="optional">(optional)</span></label>
-        <select class="input" id="pondType"><option value="">Not set</option><option>Earthen</option><option>Tarpaulin</option><option>Concrete</option></select></div>
-      <div><label class="field-label" for="pondAvgWeight">Average weight <span class="optional">(optional)</span></label><input class="input" id="pondAvgWeight" type="text" placeholder="e.g. 0.42 kg"></div>
-    </div>
-    <label class="field-label" for="pondNotes">Notes</label>
-    <textarea class="input" id="pondNotes" rows="2" placeholder="Anything to remember"></textarea>
-    <p class="form-error" id="pondError" role="alert" hidden></p>
-    <div class="btn-row"><button class="btn btn-primary" type="submit">Save pond</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
-  </form>
-</div>
-
-<div class="sheet" id="sheet-pond-detail" role="dialog" aria-modal="true" aria-labelledby="pondDetailName" hidden>
-  <div class="sheet-head"><h3 id="pondDetailName">Pond</h3><button class="btn btn-ghost btn-small" type="button" data-close>Close</button></div>
-  <div id="pondDetailBody"></div>
-</div>
-
-<div class="sheet" id="sheet-plot-form" role="dialog" aria-modal="true" aria-labelledby="plotFormTitle" hidden>
-  <h3 id="plotFormTitle">Add crop plot</h3>
-  <form id="plotForm" novalidate>
-    <input type="hidden" id="plotId">
-    <label class="field-label" for="plotName">Plot name</label>
-    <input class="input" id="plotName" type="text" placeholder="e.g. North field" required>
-    <div class="form-row">
-      <div><label class="field-label" for="plotCrop">Crop</label><input class="input" id="plotCrop" type="text" placeholder="e.g. Maize" required></div>
-      <div><label class="field-label" for="plotArea">Area</label><input class="input" id="plotArea" type="text" placeholder="e.g. 2 acres"></div>
-    </div>
-    <label class="field-label" for="plotPlanted">Planted</label>
-    <input class="input" id="plotPlanted" type="date">
-    <label class="field-label" for="plotHarvest">Harvest by</label>
-    <input class="input" id="plotHarvest" type="date">
-    <label class="field-label" for="plotStage">Stage <span class="optional">(optional)</span></label>
-    <select class="input" id="plotStage"><option value="">Not set</option><option>Just planted</option><option>Growing</option><option>Tasselling</option><option>Flowering</option><option>Bulking</option><option>Fruiting</option><option>Ready to harvest</option></select>
-    <label class="field-label" for="plotNotes">Notes</label>
-    <textarea class="input" id="plotNotes" rows="2" placeholder="Anything to remember"></textarea>
-    <p class="form-error" id="plotError" role="alert" hidden></p>
-    <div class="btn-row"><button class="btn btn-primary" type="submit">Save plot</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
-  </form>
-</div>
-
-<div class="sheet" id="sheet-plot-detail" role="dialog" aria-modal="true" aria-labelledby="plotDetailName" hidden>
-  <div class="sheet-head"><h3 id="plotDetailName">Crop plot</h3><button class="btn btn-ghost btn-small" type="button" data-close>Close</button></div>
-  <div id="plotDetailBody"></div>
-</div>
-
-<div class="sheet" id="sheet-stock-form" role="dialog" aria-modal="true" aria-labelledby="stockFormTitle" hidden>
-  <h3 id="stockFormTitle">Add stock item</h3>
-  <form id="stockForm" novalidate>
-    <input type="hidden" id="stockId">
-    <label class="field-label" for="stockName">Item</label>
-    <input class="input" id="stockName" type="text" placeholder="e.g. Catfish feed" required>
-    <div class="form-row">
-      <div><label class="field-label" for="stockCategory">Category</label>
-        <select class="input" id="stockCategory"><option>Feed</option><option>Seed</option><option>Medicine</option><option>Tools</option><option>Produce</option></select></div>
-      <div><label class="field-label" for="stockUnit">Unit</label><input class="input" id="stockUnit" type="text" placeholder="e.g. kg" required></div>
-    </div>
-    <div class="form-row">
-      <div><label class="field-label" for="stockQty">Quantity on hand</label><input class="input" id="stockQty" type="number" min="0" step="any" required></div>
-      <div><label class="field-label" for="stockLow">Warn me below</label><input class="input" id="stockLow" type="number" min="0" step="any" placeholder="0"></div>
-    </div>
-    <label class="field-label" for="stockPrice">Sale price each <span class="optional">(for quick sale)</span></label>
-    <input class="input" id="stockPrice" type="number" min="0" step="0.01" placeholder="0.00">
-    <p class="form-error" id="stockError" role="alert" hidden></p>
-    <div class="btn-row"><button class="btn btn-primary" type="submit">Save item</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
-  </form>
-</div>
-
-<div class="sheet" id="sheet-sale" role="dialog" aria-modal="true" aria-labelledby="saleSheetTitle" hidden>
-  <h3 id="saleSheetTitle">One-tap sale</h3>
-  <p class="sheet-text">Pick what you sold. Kua updates your cash book and your stock for you — no extra typing.</p>
-  <form id="saleForm" novalidate>
-    <label class="field-label" for="saleItem">Item</label>
-    <select class="input" id="saleItem" required></select>
-    <div class="form-row">
-      <div><label class="field-label" for="saleQty">Quantity</label><input class="input" id="saleQty" type="number" min="1" step="1" value="10" required></div>
-      <div><label class="field-label" for="salePrice">Price each</label><input class="input" id="salePrice" type="number" min="0" step="0.01" placeholder="0.00" required></div>
-    </div>
-    <label class="field-label" for="saleBuyer">Buyer name</label>
-    <input class="input" id="saleBuyer" type="text" placeholder="e.g. Ama Serwaa">
-    <p class="invoice-total">Total: <strong id="saleTotal">—</strong></p>
-    <p class="form-error" id="saleError" role="alert" hidden></p>
-    <div class="btn-row"><button class="btn btn-primary" type="submit">Record sale</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
-  </form>
-</div>
-
-<div class="sheet" id="sheet-expense-form" role="dialog" aria-modal="true" aria-labelledby="expenseFormTitle" hidden>
-  <h3 id="expenseFormTitle">Add expense</h3>
-  <form id="expenseForm" novalidate>
-    <label class="field-label" for="expenseItem">What did you buy or pay for?</label>
-    <input class="input" id="expenseItem" type="text" placeholder="e.g. Catfish feed, 25 kg" required>
-    <label class="field-label" for="expenseAmount">Amount</label>
-    <input class="input" id="expenseAmount" type="number" min="0" step="0.01" placeholder="0.00" required>
-    <p class="form-error" id="expenseError" role="alert" hidden></p>
-    <div class="btn-row"><button class="btn btn-primary" type="submit">Save expense</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
-  </form>
-</div>
-
-<div class="sheet" id="sheet-invoice-form" role="dialog" aria-modal="true" aria-labelledby="invoiceFormTitle" hidden>
-  <h3 id="invoiceFormTitle">New invoice</h3>
-  <form id="invoiceForm" novalidate>
-    <label class="field-label" for="invoiceBuyer">Buyer</label>
-    <input class="input" id="invoiceBuyer" type="text" placeholder="e.g. Ama Serwaa" required>
-    <div id="invoiceLines"></div>
-    <button class="btn btn-ghost btn-small" id="invoiceAddLine" type="button">Add a line</button>
-    <p class="invoice-total">Total: <strong id="invoiceTotal">—</strong></p>
-    <p class="form-error" id="invoiceError" role="alert" hidden></p>
-    <div class="btn-row"><button class="btn btn-primary" type="submit">Save invoice</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
-  </form>
-</div>
-
-<div class="sheet" id="sheet-invoice-view" role="dialog" aria-modal="true" aria-labelledby="invoiceViewTitle" hidden>
-  <div class="sheet-head"><h3 id="invoiceViewTitle">Invoice</h3><button class="btn btn-ghost btn-small" type="button" data-close>Close</button></div>
-  <div id="invoiceViewBody"></div>
-</div>
-
-<div class="sheet" id="sheet-upgrade" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" hidden>
-  <h3 id="upgradeTitle">Upgrade to Pro</h3>
-  <div class="plan-choice" id="planChoice" hidden>
-    <button class="plan-choice-btn is-active" id="planMonthlyBtn" type="button">Monthly<span>$2.99 / month</span></button>
-    <button class="plan-choice-btn" id="planYearlyBtn" type="button">Yearly<span>$29.99 / year</span></button>
-  </div>
-  <div id="monthlyPlan">
-    <p class="sheet-text"><strong>$2.99 / month</strong> — unlimited animals for the whole farm.</p>
-    <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
-    <div id="paypal-button-container-P-2Y923127109934506NMIVIOQ"></div>
-    <p class="sheet-text" id="paypalFallback" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
-  </div>
-  <div id="yearlyPlan" hidden>
-    <p class="sheet-text"><strong>$29.99 / year</strong> — unlimited animals for the whole farm. Save $5.89 a year.</p>
-    <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
-    <div id="paypal-button-container-yearly"></div>
-    <p class="sheet-text" id="paypalFallbackYearly" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
-  </div>
-  <p class="sheet-text">Your free plan includes 15 animals. Everything else stays the same — your records, stock and cash book are already yours.</p>
-  <button class="btn btn-primary btn-block" id="trialBtn" type="button" hidden>Start 1-month free trial — no payment needed</button>
-  <div class="btn-row"><button class="btn btn-ghost" type="button" data-close>Not now</button></div>
-</div>
-
-<div class="sheet" id="sheet-install-guide" role="dialog" aria-modal="true" aria-labelledby="installGuideTitle" hidden>
-  <h3 id="installGuideTitle">Install Guide</h3>
-  <p class="sheet-text" id="installGuideText">Tap the three menu dots at the top of this small browser, then tap Open in Chrome. When the app opens in Chrome, tap the green Install button to install it.</p>
-  <div class="btn-row"><button class="btn btn-primary" type="button" data-close>Got it</button></div>
-</div>
-
-<div class="sheet" id="sheet-reminder-form" role="dialog" aria-modal="true" aria-labelledby="reminderFormTitle" hidden>
-  <h3 id="reminderFormTitle">Add reminder</h3>
-  <form id="reminderForm" novalidate>
-    <label class="field-label" for="reminderText">Reminder</label>
-    <input class="input" id="reminderText" type="text" placeholder="e.g. Vaccinate the goats" required>
-    <label class="field-label" for="reminderDue">Due</label>
-    <input class="input" id="reminderDue" type="date" required>
-    <p class="form-error" id="reminderError" role="alert" hidden></p>
-    <div class="btn-row"><button class="btn btn-primary" type="submit">Save reminder</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
-  </form>
-</div>
-
-<div class="sheet" id="sheet-profile-edit" role="dialog" aria-modal="true" aria-labelledby="profileEditTitle" hidden>
-  <h3 id="profileEditTitle">Edit profile</h3>
-  <form id="profileEditForm" novalidate>
-    <label class="field-label" for="peName">Your name</label>
-    <input class="input" id="peName" type="text" required>
-    <label class="field-label" for="peFarm">Farm name</label>
-    <input class="input" id="peFarm" type="text" required>
-    <label class="field-label" for="peCountry">Country</label>
-    <select class="input" id="peCountry" required></select>
-    <div id="peRegionRow" hidden>
-      <label class="field-label" for="peRegion">Region</label>
-      <select class="input" id="peRegion"></select>
-    </div>
-    <label class="field-label" for="peTown">Town / city</label>
-    <select class="input" id="peTown" required></select>
-    <p class="field-hint">Pick the town nearest your farm — the weather shown is for that town. If yours isn't listed, pick the nearest one.</p>
-    <p class="field-label">Farm logo</p>
-    <div class="logo-upload">
-      <div id="peLogoPreview" class="logo-preview logo-preview--empty"><span>No logo yet</span></div>
-      <div>
-        <label class="btn btn-ghost" for="peLogoInput">Choose logo</label>
-        <input id="peLogoInput" type="file" accept="image/*" hidden>
-      </div>
-    </div>
-    <p class="form-error" id="peError" role="alert" hidden></p>
-    <div class="btn-row"><button class="btn btn-primary" type="submit">Save changes</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
-  </form>
-</div>
-
-<div class="sheet" id="sheet-types" role="dialog" aria-modal="true" aria-labelledby="typesTitle" hidden>
-  <h3 id="typesTitle">My farming types</h3>
-  <div class="type-grid" id="typesGrid">
-    <button type="button" class="type-card" data-type="crop"><span class="type-name">Crop</span><span class="type-desc">Fields and harvests</span></button>
-    <button type="button" class="type-card" data-type="livestock"><span class="type-name">Livestock</span><span class="type-desc">Animals and records</span></button>
-    <button type="button" class="type-card" data-type="fish"><span class="type-name">Fish</span><span class="type-desc">Ponds, catfish, tilapia</span></button>
-    <button type="button" class="type-card" data-type="mixed"><span class="type-name">Mixed</span><span class="type-desc">More than one kind</span></button>
-  </div>
-  <p class="field-hint">Pick one or more. Picking two or more is mixed farming.</p>
-  <div class="btn-row"><button class="btn btn-primary" type="button" id="typesSaveBtn">Save</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
-</div>
-
-<div class="sheet" id="sheet-confirm" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
-  <h3 id="confirmTitle">Are you sure?</h3>
-  <p class="sheet-text" id="confirmText"></p>
-  <div class="btn-row"><button class="btn btn-danger" type="button" id="confirmYes">Yes, do it</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
-</div>
-
-<div id="toast" class="toast" role="status" hidden></div>
-<div id="printArea" class="print-area" hidden></div>
-
-<!-- QR scanner: full-screen camera view. The frame guide shows where to
-     hold the tag; the record opens by itself when a Kua tag is read. -->
-<div id="scannerView" class="scanner-view" hidden role="dialog" aria-modal="true" aria-labelledby="scannerTitle">
-  <div class="scanner-top">
-    <h2 id="scannerTitle">Scan animal tag</h2>
-    <button class="btn btn-ghost btn-small" type="button" id="scannerClose">Cancel</button>
-  </div>
-  <div class="scanner-frame-wrap">
-    <video id="scannerVideo" playsinline muted></video>
-    <div class="scanner-frame" aria-hidden="true"></div>
-  </div>
-  <p class="scanner-novideo" id="scannerNoVideo" hidden></p>
-  <p class="scanner-status" id="scannerStatus">Point your camera at a Kua QR tag.</p>
-  <p class="scanner-hint" id="scannerHint">Hold the code inside the frame — the record opens by itself.</p>
-</div>
-
-<script src="vendor/qrcode-generator.min.js"></script>
-<script src="vendor/jsqr.min.js"></script>
-<script src="assets/app.js"></script>
-</body>
+  </body>
 </html>
