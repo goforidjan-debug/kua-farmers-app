@@ -1,0 +1,28 @@
+{
+  "background_color": "#ffffff",
+  "description": "Everything about farming in one place \u2014 farm records, stock, cash book and invoices. Made for farmers.",
+  "display": "standalone",
+  "icons": [
+    {
+      "sizes": "192x192",
+      "src": "assets/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "sizes": "512x512",
+      "src": "assets/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "assets/icon-maskable-512.png",
+      "type": "image/png"
+    }
+  ],
+  "name": "Kua Farmers App",
+  "short_name": "Kua Farmers",
+  "start_url": "/app/",
+  "theme_color": "#092b1d",
+  "scope": "/app/"
+}
