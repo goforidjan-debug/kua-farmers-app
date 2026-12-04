@@ -12,7 +12,7 @@ var PAYPAL_PLAN_ID = 'P-2Y923127109934506NMIVIOQ';
    PayPal (same Business account, product "Kua Farmers App", $29.99
    every 12 months) and paste its plan ID here. While this is empty,
    only the monthly plan shows in the upgrade sheet — no dead button. */
-var PAYPAL_PLAN_ID_YEARLY = '';
+var PAYPAL_PLAN_ID_YEARLY = 'P-5HA503132M2656021NMJAQUI';
 var PAYPAL_BUTTON_ID_YEARLY = 'paypal-button-container-yearly';
 var PAYPAL_BUTTON_ID = 'paypal-button-container-P-2Y923127109934506NMIVIOQ';
 
