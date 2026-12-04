@@ -682,28 +682,32 @@ function save() {
 
 /* ---- Tiers: Free, Small, Farm, Commercial.
    A farm pays the HIGHEST step it reaches — the price follows the
-   animal AND the size, so a cattle farmer never pays the same as a
-   rabbit farmer, and a 5,000-bird poultry farm never pays the same
-   as a 50-bird one.
-   - Free: 15 individual animals + 1 poultry flock (any size) + 1 pond.
+   animal AND the size AND the acres, so a cattle farmer never pays
+   the same as a rabbit farmer, a 5,000-bird poultry farm never
+   pays the same as a 50-bird one, and a 25-acre crop farm never
+   pays the same as a 2-acre one.
+   - Free: 15 individual animals + 1 poultry flock (any size) +
+     1 pond. NO crop plots — crops start on Small.
    - Small ($0.99/mo): rabbits and poultry only, up to 50 birds and
-     rabbits together, 1 pond.
+     rabbits together, 1 pond, and up to 5 acres of crops.
    - Farm ($2.99/mo): goats, sheep and pigs up to 99; rabbits and
-     poultry up to 499; cattle up to 9; ponds up to 4.
-   - Commercial ($19.99/mo): unlimited animals and ponds. REQUIRED
-     at 500+ birds/rabbits, 10+ cattle, 100+ goats/sheep/pigs, or
-     5+ ponds.
+     poultry up to 499; cattle up to 9; ponds up to 4; and up to
+     20 acres of crops.
+   - Commercial ($19.99/mo): unlimited animals, ponds and acres.
+     REQUIRED at 500+ birds/rabbits, 10+ cattle, 100+
+     goats/sheep/pigs, 5+ ponds, or over 20 acres.
    Poultry (Chicken, Turkey, Duck, Pigeon — and old records stored
    as "Poultry") are kept in flocks: one record covers the whole
    flock, and the flock counts toward the plan by the number of
    birds. Every other species counts one record per animal.
    A 1-month free trial gives full access for 30 days, like
    Commercial, whatever the paid plan is. Every gate goes through
-   canAddAnimals() / canAddPond(), so a trial unlocks adding exactly
-   like a paid subscription does, and only while it lasts. When a
-   trial ends, the farmer falls back to their paid plan's limits —
-   animals already added stay, the gate just blocks adding more.
-   Nothing is ever deleted. The trial needs no network or payment. */
+   canAddAnimals() / canAddPond() / canAddPlot(), so a trial
+   unlocks adding exactly like a paid subscription does, and only
+   while it lasts. When a trial ends, the farmer falls back to
+   their paid plan's limits — animals and plots already added stay,
+   the gate just blocks adding more. Nothing is ever deleted. The
+   trial needs no network or payment. */
 var POULTRY_SPECIES = ['Chicken', 'Turkey', 'Duck', 'Pigeon'];
 function isPoultry(species) {
   return species === 'Poultry' || POULTRY_SPECIES.indexOf(species) !== -1;
@@ -722,9 +726,31 @@ function animalCount(a) {
   var c = Number(a.count);
   return (isFinite(c) && c >= 1) ? Math.floor(c) : 1;
 }
+/* Acres for one plot: the numeric `acres` field (new saves), or the
+   leading number of the old free-text `area` ("2 acres" → 2,
+   "0.5 acre" → 0.5). Text with no number counts as 0 — never
+   invent a number. */
+function plotAcres(pl) {
+  if (!pl) return 0;
+  var n = Number(pl.acres);
+  if (isFinite(n) && n > 0) return n;
+  var m = String(pl.area || '').match(/(\d+(?:\.\d+)?)/);
+  return m ? Number(m[1]) : 0;
+}
+/* Total acres across ALL of the farmer's plots. */
+function totalAcres() {
+  var t = 0;
+  state.plots.forEach(function (pl) { t += plotAcres(pl); });
+  return Math.round(t * 100) / 100;
+}
+/* Format acres with at most 2 decimals: "2 acres", "0.5 acres", "1 acre". */
+function fmtAcres(n) {
+  var v = Math.round((Number(n) || 0) * 100) / 100;
+  return v.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + (v === 1 ? ' acre' : ' acres');
+}
 /* Head counts for the whole farm, by group. */
 function farmCounts() {
-  var c = { birds: 0, rabbits: 0, medium: 0, cattle: 0, individuals: 0, flocks: 0, ponds: state.ponds.length };
+  var c = { birds: 0, rabbits: 0, medium: 0, cattle: 0, individuals: 0, flocks: 0, ponds: state.ponds.length, acres: 0 };
   state.animals.forEach(function (a) {
     var g = speciesGroup(a.species);
     if (g === 'poultry') { c.birds += animalCount(a); c.flocks++; }
@@ -732,6 +758,7 @@ function farmCounts() {
     else if (g === 'cattle') { c.cattle++; c.individuals++; }
     else { c.medium++; c.individuals++; }
   });
+  c.acres = totalAcres();
   return c;
 }
 function totalHead() {
@@ -747,23 +774,34 @@ function farmSummary() {
   if (c.medium) parts.push(c.medium + ' goats, sheep & pigs');
   if (c.cattle) parts.push(c.cattle + (c.cattle === 1 ? ' cow' : ' cattle'));
   if (c.ponds) parts.push(c.ponds + (c.ponds === 1 ? ' pond' : ' ponds'));
+  if (c.acres) parts.push(fmtAcres(c.acres));
   return parts.length ? parts.join(' · ') : 'No animals yet';
 }
 var TIER_RANK = { free: 0, small: 1, farm: 2, commercial: 3 };
 function tierRank(tier) { return TIER_RANK[tier] || 0; }
-/* Which paid tier a farm with these counts REQUIRES. A farm that
-   fits the Free allowance (15 individuals, 1 flock, 1 pond) needs
-   no paid tier at all — it has not outgrown Free, so nothing is
-   recommended. Otherwise the lowest paid tier whose scope contains
-   the farm: Small for rabbits/poultry past Free, Farm for goats,
-   sheep, pigs, cattle, bigger flocks and extra ponds, Commercial
-   for genuinely commercial size. */
+/* Which paid tier a farm with these counts REQUIRES. The farm pays
+   the HIGHER of its animal/pond tier and its acres tier — a mixed
+   farm is priced by whichever side is bigger. A farm that fits the
+   Free allowance (15 individuals, 1 flock, 1 pond, NO crop plots)
+   needs no paid tier at all — it has not outgrown Free, so nothing
+   is recommended. Otherwise the lowest paid tier whose scope
+   contains the farm: Small for rabbits/poultry past Free and for
+   the first acres (crops start on Small); Farm for goats, sheep,
+   pigs, cattle, bigger flocks, extra ponds and up to 20 acres;
+   Commercial for genuinely commercial size, including over 20
+   acres. */
 function requiredTierFor(c) {
   var small = c.birds + c.rabbits;
-  if (small >= 500 || c.cattle >= 10 || c.medium >= 100 || c.ponds >= 5) return 'commercial';
-  if (c.cattle >= 1 || c.medium >= 1 || c.ponds >= 2 || small >= 51) return 'farm';
-  if (c.flocks > 1 || c.individuals > FREE_ANIMAL_LIMIT) return 'small';
-  return 'free';
+  var animalTier = 'free';
+  if (small >= 500 || c.cattle >= 10 || c.medium >= 100 || c.ponds >= 5) animalTier = 'commercial';
+  else if (c.cattle >= 1 || c.medium >= 1 || c.ponds >= 2 || small >= 51) animalTier = 'farm';
+  else if (c.flocks > 1 || c.individuals > FREE_ANIMAL_LIMIT) animalTier = 'small';
+  var a = c.acres || 0;
+  var acresTier = 'free';
+  if (a > 20) acresTier = 'commercial';
+  else if (a > 5) acresTier = 'farm';
+  else if (a > 0) acresTier = 'small';
+  return tierRank(animalTier) >= tierRank(acresTier) ? animalTier : acresTier;
 }
 function requiredTier() {
   return requiredTierFor(farmCounts());
@@ -842,6 +880,19 @@ function canAddPond() {
   if (n >= 1) return { ok: false, need: 'farm', why: 'Free and Small hold 1 pond. Farm holds up to 4 ponds.' };
   return { ok: true };
 }
+/* Can this farm add a plot of `acres` acres? Free holds NO crop
+   plots at all — crops start on Small. Small holds up to 5 acres
+   in total, Farm up to 20, Commercial is unlimited. Trial unlocks
+   like a paid subscription. Exceeding a limit adds 0 and the
+   upgrade sheet opens instead — the caller must not create. */
+function canAddPlot(acres) {
+  if (trialActive() || state.plan === 'commercial') return { ok: true };
+  acres = Math.max(0, Number(acres) || 0);
+  if (state.plan === 'free') return { ok: false, need: 'small', why: 'Free has no crop plots. Small covers up to 5 acres of crops.' };
+  var limit = state.plan === 'small' ? 5 : 20;
+  if (totalAcres() + acres > limit) return { ok: false, need: state.plan === 'small' ? 'farm' : 'commercial', why: state.plan === 'small' ? 'Small covers up to 5 acres of crops. Farm covers up to 20 acres.' : 'Farm covers up to 20 acres of crops. Commercial is unlimited.' };
+  return { ok: true };
+}
 function tierName() {
   if (state.plan === 'commercial') return 'Commercial';
   if (state.plan === 'farm') return 'Farm';
@@ -858,9 +909,9 @@ function tierLabel(tier) {
    their farm actually needs. */
 function limitToast(need) {
   need = need || requiredTier();
-  if (need === 'commercial') return 'Your farm needs Commercial — $19.99 / month, unlimited animals and ponds.';
+  if (need === 'commercial') return 'Your farm needs Commercial — $19.99 / month, unlimited animals, ponds and acres.';
   if (need === 'farm') return 'Your farm needs Farm — $2.99 / month.';
-  return 'Small covers rabbits and poultry up to 50 birds — $0.99 / month.';
+  return 'Small covers rabbits and poultry up to 50 birds, and up to 5 acres of crops — $0.99 / month.';
 }
 function trialDaysLeft() {
   if (!state.trialEndsAt) return 0;
@@ -1421,7 +1472,7 @@ function renderRecords() {
   var note = trialActive() && state.plan === 'free'
     ? 'Free trial — ' + trialLabel() + ' left of unlimited animals.'
     : (state.plan === 'commercial'
-      ? 'Commercial plan — unlimited animals and ponds.'
+      ? 'Commercial plan — unlimited animals, ponds and acres.'
       : (state.plan === 'farm'
         ? 'Farm plan — ' + farmSummary() + '.'
         : (state.plan === 'small'
@@ -1455,7 +1506,7 @@ function renderRecords() {
     var latest = (pl.notes && pl.notes.length) ? pl.notes[pl.notes.length - 1] : null;
     return '<li><button class="row-card" type="button" data-open-plot="' + pl.id + '">' +
       '<p class="row-title">' + esc(pl.name) + '</p>' +
-      '<p class="row-sub">' + esc(pl.crop) + (pl.area ? ' · ' + esc(pl.area) : '') + (pl.planted ? ' · Planted ' + fmtDate(pl.planted) : '') + '</p>' +
+      '<p class="row-sub">' + esc(pl.crop) + (plotAcres(pl) ? ' · ' + fmtAcres(plotAcres(pl)) : (pl.area ? ' · ' + esc(pl.area) : '')) + (pl.planted ? ' · Planted ' + fmtDate(pl.planted) : '') + '</p>' +
       (latest ? '<p class="row-note">' + esc(latest.text) + '</p>' : '') +
       '<div class="row-meta">' + (pl.stage ? '<span class="pill pill-gold">' + esc(pl.stage) + '</span>' : '') + (pl.harvestBy ? '<span class="pill">Harvest by ' + fmtDate(pl.harvestBy) + '</span>' : '<span class="pill">Growing</span>') + '</div>' +
       '</button></li>';
@@ -1812,7 +1863,7 @@ function renderProfile() {
   $('settingsTypesSub').textContent = typesDisplay();
   if (state.plan === 'commercial') {
     $('planName').textContent = 'Commercial plan';
-    $('planDesc').textContent = farmSummary() + ' — unlimited animals and ponds.';
+    $('planDesc').textContent = farmSummary() + ' — unlimited animals, ponds and acres.';
     $('planProgress').style.display = 'none';
     $('upgradeBtn').style.display = 'none';
   } else if (state.plan === 'farm') {
@@ -1829,7 +1880,7 @@ function renderProfile() {
     $('upgradeBtn').textContent = 'Upgrade to Farm — $2.99 / month';
   } else if (trialActive()) {
     $('planName').textContent = 'Free trial';
-    $('planDesc').textContent = 'Free trial — ' + trialLabel() + ' left of unlimited animals and ponds.';
+    $('planDesc').textContent = 'Free trial — ' + trialLabel() + ' left of unlimited animals, ponds and acres.';
     $('planProgress').style.display = 'none';
     $('upgradeBtn').style.display = '';
     $('upgradeBtn').textContent = 'See plans — from $0.99 / month';
@@ -1899,10 +1950,10 @@ function mountPayPalButton(planId, boxId, plan) {
         state.subscriptionId = data.subscriptionID || '';
         save(); render(); closeSheets();
         toast(state.plan === 'commercial'
-          ? 'Welcome to Commercial — unlimited animals and ponds for your farm.'
+          ? 'Welcome to Commercial — unlimited animals, ponds and acres for your farm.'
           : state.plan === 'small'
-            ? 'Welcome to Small — rabbits and poultry up to 50 birds.'
-            : 'Welcome to Farm — goats, sheep, pigs, poultry and ponds for your farm.');
+            ? 'Welcome to Small — rabbits and poultry up to 50 birds, and up to 5 acres of crops.'
+            : 'Welcome to Farm — goats, sheep, pigs, poultry and ponds, and up to 20 acres of crops.');
       },
       onCancel: function () { toast('No charge made — nothing has changed.'); },
       onError: function () {
@@ -1979,11 +2030,11 @@ function renderUpgradeSheet() {
   $('upgradeCurrentLine').textContent =
     (tierRank(req) > curRank && !trialActive())
       ? 'Your farm has outgrown the ' + tierName() + ' plan — ' + tierLabel(req) + ' fits your farm.'
-      : state.plan === 'commercial' ? 'You are on Commercial — unlimited animals and ponds.'
-      : state.plan === 'farm' ? 'You are on Farm — goats, sheep, pigs, poultry and ponds for your farm.'
-      : state.plan === 'small' ? 'You are on Small — rabbits and poultry up to 50 birds.'
+      : state.plan === 'commercial' ? 'You are on Commercial — unlimited animals, ponds and acres.'
+      : state.plan === 'farm' ? 'You are on Farm — goats, sheep, pigs, poultry and ponds, and up to 20 acres of crops.'
+      : state.plan === 'small' ? 'You are on Small — rabbits and poultry up to 50 birds, and up to 5 acres of crops.'
       : trialActive() ? 'Your free trial gives you full access for ' + trialLabel() + '. Everything else stays the same — your records, stock and cash book are already yours.'
-      : 'Your free plan includes 15 animals, 1 poultry flock and 1 pond. Everything else stays the same — your records, stock and cash book are already yours.';
+      : 'Your free plan includes 15 animals, 1 poultry flock and 1 pond — but no crop plots. Crops start on Small. Everything else stays the same — your records, stock and cash book are already yours.';
   /* Buy areas, one per paid tier, each with its own Monthly / Yearly
      choice. A tier's buy area shows only to farmers below it. */
   renderTierBuy('small', tierRank(state.plan) < 1, PAYPAL_PLAN_ID_SMALL, PAYPAL_PLAN_ID_SMALL_YEARLY,
@@ -2436,7 +2487,8 @@ function openPlotDetail(id) {
   $('plotDetailBody').innerHTML =
     '<div class="kv"><span>Crop</span><b>' + esc(pl.crop) + '</b></div>' +
     (pl.stage ? '<div class="kv"><span>Stage</span><b>' + esc(pl.stage) + '</b></div>' : '') +
-    (pl.area ? '<div class="kv"><span>Area</span><b>' + esc(pl.area) + '</b></div>' : '') +
+    (plotAcres(pl) ? '<div class="kv"><span>Acres</span><b>' + fmtAcres(plotAcres(pl)) + '</b></div>' : '') +
+    (pl.area && !plotAcres(pl) ? '<div class="kv"><span>Area</span><b>' + esc(pl.area) + '</b></div>' : '') +
     (pl.planted ? '<div class="kv"><span>Planted</span><b>' + fmtDate(pl.planted) + '</b></div>' : '') +
     (pl.harvestBy ? '<div class="kv"><span>Harvest by</span><b>' + fmtDate(pl.harvestBy) + '</b></div>' : '') +
     '<p class="subhead">Notes</p><ul class="timeline">' + (notes || '<li class="empty-note">No notes yet.</li>') + '</ul>' +
@@ -2458,7 +2510,7 @@ function openPlotDetail(id) {
     $('plotId').value = pl.id;
     $('plotName').value = pl.name;
     $('plotCrop').value = pl.crop;
-    $('plotArea').value = pl.area || '';
+    $('plotAcres').value = plotAcres(pl) ? String(Math.round(plotAcres(pl) * 100) / 100) : '';
     $('plotPlanted').value = pl.planted || '';
     $('plotHarvest').value = pl.harvestBy || '';
     $('plotStage').value = pl.stage || '';
@@ -2683,8 +2735,20 @@ function wireForms() {
     if (!crop) { err.textContent = 'Please enter the crop.'; err.hidden = false; return; }
     err.hidden = true;
     var id = $('plotId').value;
+    var acresVal = Number($('plotAcres').value);
+    acresVal = (isFinite(acresVal) && acresVal > 0) ? Math.round(acresVal * 100) / 100 : 0;
+    if (!id) {
+      var acheck = canAddPlot(acresVal);
+      if (!acheck.ok) {
+        err.hidden = true;
+        closeSheets();
+        openSheet('sheet-upgrade');
+        toast(acheck.why + ' ' + limitToast(acheck.need));
+        return;
+      }
+    }
     var data = {
-      name: name, crop: crop, area: $('plotArea').value.trim(),
+      name: name, crop: crop, acres: acresVal, area: '',
       planted: $('plotPlanted').value || '', harvestBy: $('plotHarvest').value || '',
       stage: $('plotStage').value || ''
     };
