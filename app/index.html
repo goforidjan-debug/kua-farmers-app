@@ -158,7 +158,7 @@
           <p class="sample-note">Sample prices — for demonstration. Live prices come with the next update.</p>
         </div>
 
-        <div class="money-row">
+        <div class="money-row" id="homeMoneyRow">
           <div class="card money-cell"><p class="money-label">Earned</p><p class="money-value green" id="moneyEarned">—</p></div>
           <div class="card money-cell"><p class="money-label">Spent</p><p class="money-value" id="moneySpent">—</p></div>
           <div class="card money-cell money-cell-dark"><p class="money-label">Profit</p><p class="money-value" id="moneyProfit">—</p></div>
@@ -237,6 +237,12 @@
         </div>
         <button class="btn btn-primary btn-block" id="addInvoiceBtn" type="button" style="margin:10px 0 14px">Create invoice / receipt</button>
 
+        <div class="card" id="debtorsCard">
+          <div class="card-head"><p class="card-eyebrow">Who owes you</p><strong id="debtorsTotal">—</strong></div>
+          <ul id="debtorsList" class="list-plain"></ul>
+          <div id="debtorsSettled"></div>
+        </div>
+
         <div class="card">
           <div class="card-head"><p class="card-eyebrow">Cash book</p></div>
           <ul id="cashList" class="list-plain"></ul>
@@ -245,6 +251,14 @@
         <div class="card">
           <div class="card-head"><p class="card-eyebrow">Invoices and receipts</p></div>
           <ul id="invoiceList" class="list-plain"></ul>
+        </div>
+
+        <div class="card" id="reportCard">
+          <div class="card-head"><p class="card-eyebrow">Monthly report</p></div>
+          <label class="field-label" for="reportMonth">Month</label>
+          <input class="input" id="reportMonth" type="month">
+          <div id="reportBody"></div>
+          <div class="btn-row"><button class="btn btn-primary" id="shareReportBtn" type="button">Share report</button></div>
         </div>
       </section>
 
@@ -480,6 +494,12 @@
     </div>
     <label class="field-label" for="saleBuyer">Buyer name</label>
     <input class="input" id="saleBuyer" type="text" placeholder="e.g. Ama Serwaa">
+    <p class="field-label">Payment</p>
+    <div class="pay-choice" id="salePayChoice">
+      <button class="pay-choice-btn is-active" type="button" data-pay="paid">Paid now</button>
+      <button class="pay-choice-btn" type="button" data-pay="credit">On credit</button>
+    </div>
+    <p class="field-hint" id="salePayHint">The buyer pays now and the cash book is updated.</p>
     <p class="invoice-total">Total: <strong id="saleTotal">—</strong></p>
     <p class="form-error" id="saleError" role="alert" hidden></p>
     <div class="btn-row"><button class="btn btn-primary" type="submit">Record sale</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
@@ -503,6 +523,12 @@
   <form id="invoiceForm" novalidate>
     <label class="field-label" for="invoiceBuyer">Buyer</label>
     <input class="input" id="invoiceBuyer" type="text" placeholder="e.g. Ama Serwaa" required>
+    <p class="field-label">Payment</p>
+    <div class="pay-choice" id="invoicePayChoice">
+      <button class="pay-choice-btn" type="button" data-pay="paid">Paid now</button>
+      <button class="pay-choice-btn is-active" type="button" data-pay="credit">On credit</button>
+    </div>
+    <p class="field-hint" id="invoicePayHint">The buyer pays later — Kua remembers what they owe.</p>
     <div id="invoiceLines"></div>
     <button class="btn btn-ghost btn-small" id="invoiceAddLine" type="button">Add a line</button>
     <p class="invoice-total">Total: <strong id="invoiceTotal">—</strong></p>
@@ -602,6 +628,19 @@
   <h3 id="confirmTitle">Are you sure?</h3>
   <p class="sheet-text" id="confirmText"></p>
   <div class="btn-row"><button class="btn btn-danger" type="button" id="confirmYes">Yes, do it</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+</div>
+
+<div class="sheet" id="sheet-debt" role="dialog" aria-modal="true" aria-labelledby="debtTitle" hidden>
+  <div class="sheet-head"><h3 id="debtTitle">Buyer</h3><button class="btn btn-ghost btn-small" type="button" data-close>Close</button></div>
+  <div id="debtBody"></div>
+  <form id="debtPayForm" novalidate>
+    <label class="field-label" for="debtPayAmount">Payment received</label>
+    <input class="input" id="debtPayAmount" type="number" min="0" step="0.01" placeholder="0.00" required>
+    <label class="field-label" for="debtPayDate">Date</label>
+    <input class="input" id="debtPayDate" type="date">
+    <p class="form-error" id="debtPayError" role="alert" hidden></p>
+    <div class="btn-row"><button class="btn btn-primary" type="submit">Record payment</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+  </form>
 </div>
 
 <div id="toast" class="toast" role="status" hidden></div>
