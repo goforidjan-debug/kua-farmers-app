@@ -551,27 +551,25 @@
 <div class="sheet" id="sheet-upgrade" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" hidden>
   <h3 id="upgradeTitle">Choose a plan</h3>
   <div class="tier-list">
-    <div class="tier-row" id="tierFreeRow">
-      <div><div class="tier-name">Free</div><div class="tier-desc">15 animals · 1 poultry flock · 1 pond · No crop plots · $0</div></div>
+  <div class="tier-row" id="tierFreeRow">
+    <button class="tier-head" id="tierHead-free" type="button" aria-expanded="false" aria-controls="tierFreeBody">
+      <span class="tier-head-text"><span class="tier-name">Free</span><span class="tier-price">$0</span></span>
       <span class="tier-tag" id="tierFreeTag" hidden>Current plan</span>
-    </div>
-    <div class="tier-row" id="tierSmallRow">
-      <div><div class="tier-name">Small</div><div class="tier-desc">Rabbits &amp; poultry up to 50 birds · 1 pond · Up to 5 acres · $0.99 / month or $9.90 / year</div></div>
-      <span class="tier-tag" id="tierSmallTag" hidden>Current plan</span>
-      <span class="tier-rec" id="tierSmallRec" hidden>Recommended</span>
-    </div>
-    <div class="tier-row" id="tierFarmRow">
-      <div><div class="tier-name">Farm</div><div class="tier-desc">Goats, sheep &amp; pigs up to 99 · poultry up to 499 · cattle up to 9 · ponds up to 4 · Up to 20 acres · $2.99 / month or $29.99 / year</div></div>
-      <span class="tier-tag" id="tierFarmTag" hidden>Current plan</span>
-      <span class="tier-rec" id="tierFarmRec" hidden>Recommended</span>
-    </div>
-    <div class="tier-row" id="tierCommercialRow">
-      <div><div class="tier-name">Commercial</div><div class="tier-desc">Unlimited animals, ponds &amp; acres · $19.99 / month or $199.90 / year — for big farms: 500+ birds, 10+ cattle, 100+ goats, sheep &amp; pigs, 5+ ponds, or over 20 acres</div></div>
-      <span class="tier-tag" id="tierCommercialTag" hidden>Current plan</span>
-      <span class="tier-rec" id="tierCommercialRec" hidden>Recommended</span>
+      <svg class="tier-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="tier-body" id="tierFreeBody" hidden>
+      <div class="tier-desc">15 animals · 1 poultry flock · 1 pond · No crop plots · $0</div>
     </div>
   </div>
-  <p class="sheet-text" id="upgradeCurrentLine">Your free plan includes 15 animals, 1 poultry flock and 1 pond — but no crop plots. Crops start on Small. Everything else stays the same — your records, stock and cash book are already yours.</p>
+  <div class="tier-row" id="tierSmallRow">
+    <button class="tier-head" id="tierHead-small" type="button" aria-expanded="false" aria-controls="tierSmallBody">
+      <span class="tier-head-text"><span class="tier-name">Small</span><span class="tier-price">$0.99 / month</span></span>
+      <span class="tier-tag" id="tierSmallTag" hidden>Current plan</span>
+      <span class="tier-rec" id="tierSmallRec" hidden>Recommended</span>
+      <svg class="tier-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="tier-body" id="tierSmallBody" hidden>
+      <div class="tier-desc">Rabbits &amp; poultry up to 50 birds · 1 pond · Up to 5 acres · $0.99 / month or $9.90 / year</div>
   <div id="tierBuy-small">
     <div class="plan-choice" id="tierChoice-small" hidden>
       <button class="plan-choice-btn is-active" id="tierMonthlyBtn-small" type="button">Monthly<span>$0.99 / month</span></button>
@@ -591,6 +589,17 @@
     </div>
     <p class="sheet-text" id="tierComingSoon-small" hidden>Small subscriptions are coming soon — the $0.99 monthly plan is being set up.</p>
   </div>
+    </div>
+  </div>
+  <div class="tier-row" id="tierFarmRow">
+    <button class="tier-head" id="tierHead-farm" type="button" aria-expanded="false" aria-controls="tierFarmBody">
+      <span class="tier-head-text"><span class="tier-name">Farm</span><span class="tier-price">$2.99 / month</span></span>
+      <span class="tier-tag" id="tierFarmTag" hidden>Current plan</span>
+      <span class="tier-rec" id="tierFarmRec" hidden>Recommended</span>
+      <svg class="tier-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="tier-body" id="tierFarmBody" hidden>
+      <div class="tier-desc">Goats, sheep &amp; pigs up to 99 · poultry up to 499 · cattle up to 9 · ponds up to 4 · Up to 20 acres · $2.99 / month or $29.99 / year</div>
   <div id="tierBuy-farm">
     <div class="plan-choice" id="tierChoice-farm" hidden>
       <button class="plan-choice-btn is-active" id="tierMonthlyBtn-farm" type="button">Monthly<span>$2.99 / month</span></button>
@@ -610,6 +619,17 @@
     </div>
     <p class="sheet-text" id="tierComingSoon-farm" hidden>Farm subscriptions are coming soon — the $2.99 monthly plan is being set up.</p>
   </div>
+    </div>
+  </div>
+  <div class="tier-row" id="tierCommercialRow">
+    <button class="tier-head" id="tierHead-commercial" type="button" aria-expanded="false" aria-controls="tierCommercialBody">
+      <span class="tier-head-text"><span class="tier-name">Commercial</span><span class="tier-price">$19.99 / month</span></span>
+      <span class="tier-tag" id="tierCommercialTag" hidden>Current plan</span>
+      <span class="tier-rec" id="tierCommercialRec" hidden>Recommended</span>
+      <svg class="tier-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="tier-body" id="tierCommercialBody" hidden>
+      <div class="tier-desc">Unlimited animals, ponds &amp; acres · $19.99 / month or $199.90 / year — for big farms: 500+ birds, 10+ cattle, 100+ goats, sheep &amp; pigs, 5+ ponds, or over 20 acres</div>
   <div id="tierBuy-commercial">
     <div class="plan-choice" id="tierChoice-commercial" hidden>
       <button class="plan-choice-btn is-active" id="tierMonthlyBtn-commercial" type="button">Monthly<span>$19.99 / month</span></button>
@@ -629,6 +649,10 @@
     </div>
     <p class="sheet-text" id="tierComingSoon-commercial" hidden>Commercial subscriptions are coming soon — the $19.99 monthly plan is being set up.</p>
   </div>
+    </div>
+  </div>
+  </div>
+  <p class="sheet-text" id="upgradeCurrentLine">Your free plan includes 15 animals, 1 poultry flock and 1 pond — but no crop plots. Crops start on Small. Everything else stays the same — your records, stock and cash book are already yours.</p>
   <button class="btn btn-primary btn-block" id="trialBtn" type="button" hidden>Start 1-month free trial — no payment needed</button>
   <div class="btn-row"><button class="btn btn-ghost" type="button" data-close>Not now</button></div>
 </div>
