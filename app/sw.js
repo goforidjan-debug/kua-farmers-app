@@ -5,7 +5,7 @@
    so records, stock and the cash book never need a connection.
    Cache-first with background refresh: serve from cache, then fetch the
    network copy and update the cache for next time. */
-var CACHE = 'kua-farmers-app-v5';
+var CACHE = 'kua-farmers-app-v6';
 var SHELL = [
   './',
   './index.html',
@@ -21,7 +21,8 @@ var SHELL = [
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/icon-maskable-512.png',
-  './assets/apple-touch-icon.png'
+  './assets/apple-touch-icon.png',
+  './assets/loading-farmer.jpg'
 ];
 
 self.addEventListener('install', function (event) {
