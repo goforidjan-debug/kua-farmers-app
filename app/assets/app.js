@@ -5,16 +5,33 @@
 
 var STORE_KEY = 'kua-farmers-app-v1';
 var FREE_ANIMAL_LIMIT = 15;
-var PRO_PRICE = '$2.99 / month';
+var FREE_POND_LIMIT = 1;
+var SMALL_PRICE = '$0.99 / month';
+var SMALL_PRICE_YEARLY = '$9.90 / year';
+var FARM_PRICE = '$2.99 / month';
+var FARM_PRICE_YEARLY = '$29.99 / year';
+var COMMERCIAL_PRICE = '$19.99 / month';
+var COMMERCIAL_PRICE_YEARLY = '$199.90 / year';
 var PAYPAL_CLIENT_ID = 'AeG62OZurGcvcyqpjXGcX4orrxnjFzcV7oMW4X2vGhB3SODfaSseGv739J9aJMLKps6yY5-yfz73BKbf';
+/* Farm plan ($2.99 / month) — the original monthly plan, unchanged. */
 var PAYPAL_PLAN_ID = 'P-2Y923127109934506NMIVIOQ';
-/* Yearly plan ($29.99 / year) — Godwin must create the yearly plan in
-   PayPal (same Business account, product "Kua Farmers App", $29.99
-   every 12 months) and paste its plan ID here. While this is empty,
-   only the monthly plan shows in the upgrade sheet — no dead button. */
+var PAYPAL_BUTTON_ID = 'paypal-button-container-P-2Y923127109934506NMIVIOQ';
+/* Farm plan, yearly ($29.99 / year — ten months' price for twelve). */
 var PAYPAL_PLAN_ID_YEARLY = 'P-5HA503132M2656021NMJAQUI';
 var PAYPAL_BUTTON_ID_YEARLY = 'paypal-button-container-yearly';
-var PAYPAL_BUTTON_ID = 'paypal-button-container-P-2Y923127109934506NMIVIOQ';
+/* Small plan ($0.99 / month and $9.90 / year) — plans created Dec 4, 2026
+   in PayPal (same Business account, product "Kua Farmers App"). */
+var PAYPAL_PLAN_ID_SMALL = 'P-88R17004YJ851373UNMJNUGI';
+var PAYPAL_PLAN_ID_SMALL_YEARLY = 'P-4PL51229CF749821BNMJNVLQ';
+var PAYPAL_BUTTON_ID_SMALL = 'paypal-button-container-small';
+var PAYPAL_BUTTON_ID_SMALL_YEARLY = 'paypal-button-container-small-yearly';
+/* Commercial plan ($19.99 / month and $199.90 / year) — plans created
+   Dec 4, 2026 in PayPal (same Business account, product
+   "Kua Farmers App"). */
+var PAYPAL_PLAN_ID_COMMERCIAL = 'P-23V3114632599344NNMJNWFI';
+var PAYPAL_PLAN_ID_COMMERCIAL_YEARLY = 'P-70B12942L1433283NNMJNW5Q';
+var PAYPAL_BUTTON_ID_COMMERCIAL = 'paypal-button-container-commercial';
+var PAYPAL_BUTTON_ID_COMMERCIAL_YEARLY = 'paypal-button-container-commercial-yearly';
 
 /* ---- countries: alphabetical, no country first. Choosing sets currency.
    lat/lon are the capital cities, for the MET Norway live weather. ---- */
@@ -636,6 +653,9 @@ function mergeState(parsed) {
     if (parsed[k] !== undefined) fresh[k] = parsed[k];
   });
   if (parsed.profile) fresh.profile = Object.assign(blankState().profile, parsed.profile);
+  /* The old "pro" plan ($2.99) is now the Farm plan — same price. */
+  if (fresh.plan === 'pro') fresh.plan = 'farm';
+  if (['free', 'small', 'farm', 'commercial'].indexOf(fresh.plan) === -1) fresh.plan = 'free';
   ['animals', 'ponds', 'plots', 'stock', 'sales', 'expenses', 'invoices', 'debts', 'reminders', 'types'].forEach(function (k) {
     if (!Array.isArray(fresh[k])) fresh[k] = [];
   });
@@ -660,17 +680,187 @@ function save() {
   }
 }
 
-/* ---- Pro status: a paid Pro subscription, or an active 1-month free
-   trial. Every gate and Pro check goes through isPro(), so a trial
-   unlocks exactly what a paid subscription unlocks, and only while
-   it lasts. When a trial ends, the farmer falls back to Free — animals
-   already added stay, the 15-animal gate just blocks adding more.
+/* ---- Tiers: Free, Small, Farm, Commercial.
+   A farm pays the HIGHEST step it reaches — the price follows the
+   animal AND the size, so a cattle farmer never pays the same as a
+   rabbit farmer, and a 5,000-bird poultry farm never pays the same
+   as a 50-bird one.
+   - Free: 15 individual animals + 1 poultry flock (any size) + 1 pond.
+   - Small ($0.99/mo): rabbits and poultry only, up to 50 birds and
+     rabbits together, 1 pond.
+   - Farm ($2.99/mo): goats, sheep and pigs up to 99; rabbits and
+     poultry up to 499; cattle up to 9; ponds up to 4.
+   - Commercial ($19.99/mo): unlimited animals and ponds. REQUIRED
+     at 500+ birds/rabbits, 10+ cattle, 100+ goats/sheep/pigs, or
+     5+ ponds.
+   Poultry (Chicken, Turkey, Duck, Pigeon — and old records stored
+   as "Poultry") are kept in flocks: one record covers the whole
+   flock, and the flock counts toward the plan by the number of
+   birds. Every other species counts one record per animal.
+   A 1-month free trial gives full access for 30 days, like
+   Commercial, whatever the paid plan is. Every gate goes through
+   canAddAnimals() / canAddPond(), so a trial unlocks adding exactly
+   like a paid subscription does, and only while it lasts. When a
+   trial ends, the farmer falls back to their paid plan's limits —
+   animals already added stay, the gate just blocks adding more.
    Nothing is ever deleted. The trial needs no network or payment. */
+var POULTRY_SPECIES = ['Chicken', 'Turkey', 'Duck', 'Pigeon'];
+function isPoultry(species) {
+  return species === 'Poultry' || POULTRY_SPECIES.indexOf(species) !== -1;
+}
+function speciesGroup(species) {
+  if (isPoultry(species)) return 'poultry';
+  if (species === 'Rabbit') return 'rabbit';
+  if (species === 'Cattle') return 'cattle';
+  return 'medium'; /* Goat, Sheep, Pig, Other */
+}
+/* How many head one record counts as: a poultry flock counts by its
+   bird count; every other animal counts as one. Records without a
+   count (old saves) count as one. */
+function animalCount(a) {
+  if (!isPoultry(a.species)) return 1;
+  var c = Number(a.count);
+  return (isFinite(c) && c >= 1) ? Math.floor(c) : 1;
+}
+/* Head counts for the whole farm, by group. */
+function farmCounts() {
+  var c = { birds: 0, rabbits: 0, medium: 0, cattle: 0, individuals: 0, flocks: 0, ponds: state.ponds.length };
+  state.animals.forEach(function (a) {
+    var g = speciesGroup(a.species);
+    if (g === 'poultry') { c.birds += animalCount(a); c.flocks++; }
+    else if (g === 'rabbit') { c.rabbits++; c.individuals++; }
+    else if (g === 'cattle') { c.cattle++; c.individuals++; }
+    else { c.medium++; c.individuals++; }
+  });
+  return c;
+}
+function totalHead() {
+  var c = farmCounts();
+  return c.birds + c.rabbits + c.medium + c.cattle;
+}
+/* One-line summary of the farm, for the plan card and records note. */
+function farmSummary() {
+  var c = farmCounts();
+  var parts = [];
+  if (c.birds) parts.push(c.birds + (c.birds === 1 ? ' bird' : ' birds'));
+  if (c.rabbits) parts.push(c.rabbits + (c.rabbits === 1 ? ' rabbit' : ' rabbits'));
+  if (c.medium) parts.push(c.medium + ' goats, sheep & pigs');
+  if (c.cattle) parts.push(c.cattle + (c.cattle === 1 ? ' cow' : ' cattle'));
+  if (c.ponds) parts.push(c.ponds + (c.ponds === 1 ? ' pond' : ' ponds'));
+  return parts.length ? parts.join(' · ') : 'No animals yet';
+}
+var TIER_RANK = { free: 0, small: 1, farm: 2, commercial: 3 };
+function tierRank(tier) { return TIER_RANK[tier] || 0; }
+/* Which paid tier a farm with these counts REQUIRES. A farm that
+   fits the Free allowance (15 individuals, 1 flock, 1 pond) needs
+   no paid tier at all — it has not outgrown Free, so nothing is
+   recommended. Otherwise the lowest paid tier whose scope contains
+   the farm: Small for rabbits/poultry past Free, Farm for goats,
+   sheep, pigs, cattle, bigger flocks and extra ponds, Commercial
+   for genuinely commercial size. */
+function requiredTierFor(c) {
+  var small = c.birds + c.rabbits;
+  if (small >= 500 || c.cattle >= 10 || c.medium >= 100 || c.ponds >= 5) return 'commercial';
+  if (c.cattle >= 1 || c.medium >= 1 || c.ponds >= 2 || small >= 51) return 'farm';
+  if (c.flocks > 1 || c.individuals > FREE_ANIMAL_LIMIT) return 'small';
+  return 'free';
+}
+function requiredTier() {
+  return requiredTierFor(farmCounts());
+}
+/* Which tier the farm would require if this add went ahead. */
+function neededTierForAdd(species, n) {
+  var c = farmCounts();
+  var g = speciesGroup(species);
+  if (g === 'poultry') c.birds += n;
+  else if (g === 'rabbit') c.rabbits += n;
+  else if (g === 'cattle') c.cattle += n;
+  else c.medium += n;
+  return requiredTierFor(c);
+}
 function trialActive() {
   return !!state.trialEndsAt && Date.now() < state.trialEndsAt;
 }
 function isPro() {
-  return state.plan === 'pro' || trialActive();
+  return state.plan !== 'free' || trialActive();
+}
+/* Can this farm add n more of this species (n = birds for a poultry
+   flock, records for every other species)? Returns { ok, need, why }.
+   Trial and Commercial can always add. Exceeding a limit adds 0 and
+   the upgrade sheet opens instead — the caller must not create. */
+function canAddAnimals(species, n) {
+  if (trialActive() || state.plan === 'commercial') return { ok: true };
+  n = Math.max(1, Math.floor(Number(n) || 1));
+  var c = farmCounts();
+  var g = speciesGroup(species);
+  if (state.plan === 'small') {
+    if (g === 'poultry' || g === 'rabbit') {
+      if (c.birds + c.rabbits + n > 50) return { ok: false, need: 'farm', why: 'Small covers up to 50 birds and rabbits. Farm covers up to 499 birds, and goats, sheep and pigs.' };
+      return { ok: true };
+    }
+    return { ok: false, need: 'farm', why: 'Small covers rabbits and poultry only. Goats, sheep, pigs and cattle need Farm.' };
+  }
+  if (state.plan === 'farm') {
+    if (g === 'poultry' || g === 'rabbit') {
+      if (c.birds + c.rabbits + n > 499) return { ok: false, need: 'commercial', why: 'Farm covers up to 499 birds and rabbits. Commercial is unlimited.' };
+      return { ok: true };
+    }
+    if (g === 'cattle') {
+      if (c.cattle + n > 9) return { ok: false, need: 'commercial', why: 'Farm covers up to 9 cattle. Commercial is unlimited.' };
+      return { ok: true };
+    }
+    if (c.medium + n > 99) return { ok: false, need: 'commercial', why: 'Farm covers up to 99 goats, sheep and pigs. Commercial is unlimited.' };
+    return { ok: true };
+  }
+  /* Free: 15 individual animals, plus 1 poultry flock of any size. */
+  if (g === 'poultry') {
+    if (c.flocks >= 1) return { ok: false, need: 'small', why: 'Free includes 1 poultry flock. Small covers up to 50 birds.' };
+    return { ok: true };
+  }
+  if (c.individuals + n > FREE_ANIMAL_LIMIT) return { ok: false, need: neededTierForAdd(species, n), why: 'Free holds up to 15 animals. Your farm needs a paid plan.' };
+  return { ok: true };
+}
+/* Can this farm add anything at all right now (any species)? Used
+   before opening the add form, so a farmer at their limit goes
+   straight to the upgrade sheet instead of a form they cannot use. */
+function canAddAnything() {
+  if (trialActive() || state.plan === 'commercial') return true;
+  var c = farmCounts();
+  if (state.plan === 'small') return c.birds + c.rabbits < 50;
+  if (state.plan === 'farm') return c.medium < 99 || c.birds + c.rabbits < 499 || c.cattle < 9;
+  return c.individuals < FREE_ANIMAL_LIMIT || c.flocks < 1;
+}
+/* Can this farm add one more pond? Free and Small hold 1 pond;
+   Farm holds up to 4; Commercial is unlimited. */
+function canAddPond() {
+  if (trialActive() || state.plan === 'commercial') return { ok: true };
+  var n = state.ponds.length;
+  if (state.plan === 'farm') {
+    if (n >= 4) return { ok: false, need: 'commercial', why: 'Farm holds up to 4 ponds. Commercial holds unlimited ponds.' };
+    return { ok: true };
+  }
+  if (n >= 1) return { ok: false, need: 'farm', why: 'Free and Small hold 1 pond. Farm holds up to 4 ponds.' };
+  return { ok: true };
+}
+function tierName() {
+  if (state.plan === 'commercial') return 'Commercial';
+  if (state.plan === 'farm') return 'Farm';
+  if (state.plan === 'small') return 'Small';
+  return 'Free';
+}
+function tierLabel(tier) {
+  if (tier === 'commercial') return 'Commercial ($19.99 / month)';
+  if (tier === 'farm') return 'Farm ($2.99 / month)';
+  if (tier === 'small') return 'Small ($0.99 / month)';
+  return 'Free ($0)';
+}
+/* Message shown when the farmer hits a plan limit. Names the tier
+   their farm actually needs. */
+function limitToast(need) {
+  need = need || requiredTier();
+  if (need === 'commercial') return 'Your farm needs Commercial — $19.99 / month, unlimited animals and ponds.';
+  if (need === 'farm') return 'Your farm needs Farm — $2.99 / month.';
+  return 'Small covers rabbits and poultry up to 50 birds — $0.99 / month.';
 }
 function trialDaysLeft() {
   if (!state.trialEndsAt) return 0;
@@ -867,7 +1057,7 @@ function openSheet(id) {
   $(id).hidden = false;
   $('sheetBackdrop').hidden = false;
   document.body.style.overflow = 'hidden';
-  if (id === 'sheet-upgrade') { renderUpgradeSheet(); renderPayPalButton(); }
+  if (id === 'sheet-upgrade') { renderUpgradeSheet(); }
 }
 function closeSheets() {
   if (openSheetId) { $(openSheetId).hidden = true; openSheetId = null; }
@@ -1064,9 +1254,10 @@ function enterApp() {
 }
 
 /* Deep link: opening the app with #upgrade (e.g. from the website's
-   Pro button) opens the upgrade sheet once the farmer is signed in. */
+   Pro button) opens the upgrade sheet once the farmer is signed in —
+   unless they are already on Commercial, the top tier. */
 function maybeOpenUpgradeFromHash() {
-  if (window.location.hash === '#upgrade' && state.onboarded && !isPro()) {
+  if (window.location.hash === '#upgrade' && state.onboarded && state.plan !== 'commercial') {
     openSheet('sheet-upgrade');
   }
 }
@@ -1204,11 +1395,11 @@ function renderHome() {
   var anyOpen = rems.some(function (r) { return !r.done; });
   $('hdrBellDot').hidden = !anyOpen;
   /* farm at a glance */
-  var plural = { Goat: 'goats', Sheep: 'sheep', Cattle: 'cattle', Pig: 'pigs', Rabbit: 'rabbits', Poultry: 'poultry', Other: 'other animals' };
-  var singular = { Goat: 'goat', Sheep: 'sheep', Cattle: 'head of cattle', Pig: 'pig', Rabbit: 'rabbit', Poultry: 'bird', Other: 'animal' };
+  var plural = { Goat: 'goats', Sheep: 'sheep', Cattle: 'cattle', Pig: 'pigs', Rabbit: 'rabbits', Chicken: 'chickens', Turkey: 'turkeys', Duck: 'ducks', Pigeon: 'pigeons', Poultry: 'poultry', Other: 'other animals' };
+  var singular = { Goat: 'goat', Sheep: 'sheep', Cattle: 'head of cattle', Pig: 'pig', Rabbit: 'rabbit', Chicken: 'chicken', Turkey: 'turkey', Duck: 'duck', Pigeon: 'pigeon', Poultry: 'bird', Other: 'animal' };
   var speciesCounts = {};
-  state.animals.forEach(function (a) { speciesCounts[a.species] = (speciesCounts[a.species] || 0) + 1; });
-  $('tileAnimalsValue').textContent = state.animals.length + (state.animals.length === 1 ? ' animal' : ' animals');
+  state.animals.forEach(function (a) { speciesCounts[a.species] = (speciesCounts[a.species] || 0) + animalCount(a); });
+  $('tileAnimalsValue').textContent = totalHead() + (totalHead() === 1 ? ' animal' : ' animals');
   $('tileAnimalsSub').textContent = state.animals.length ? Object.keys(speciesCounts).map(function (k) { var n = speciesCounts[k]; return n + ' ' + (n === 1 ? (singular[k] || k.toLowerCase()) : (plural[k] || k.toLowerCase() + 's')); }).join(' · ') : 'No animals yet';
   var totalFish = 0;
   var fishKinds = {};
@@ -1226,11 +1417,16 @@ function renderHome() {
 
 /* ---- records ---- */
 function renderRecords() {
-  var note = !isPro()
-    ? state.animals.length + ' of ' + FREE_ANIMAL_LIMIT + ' animals on the Free plan.'
-    : (state.plan === 'pro'
-      ? 'Pro plan — unlimited animals.'
-      : 'Free trial — ' + trialLabel() + ' left.');
+  var c = farmCounts();
+  var note = trialActive() && state.plan === 'free'
+    ? 'Free trial — ' + trialLabel() + ' left of unlimited animals.'
+    : (state.plan === 'commercial'
+      ? 'Commercial plan — unlimited animals and ponds.'
+      : (state.plan === 'farm'
+        ? 'Farm plan — ' + farmSummary() + '.'
+        : (state.plan === 'small'
+          ? 'Small plan — ' + farmSummary() + '.'
+          : c.individuals + ' of ' + FREE_ANIMAL_LIMIT + ' animals' + (c.flocks ? ' · ' + c.flocks + (c.flocks === 1 ? ' flock' : ' flocks') : '') + ' · ' + c.ponds + (c.ponds === 1 ? ' pond' : ' ponds') + ' on the Free plan.')));
   $('animalPlanNote').textContent = note;
   $('animalList').innerHTML = state.animals.length ? state.animals.map(function (a) {
     var vcount = (a.vaccinations || []).length;
@@ -1241,7 +1437,7 @@ function renderRecords() {
       : '<span class="rec-thumb rec-thumb--initial">' + esc((a.name || '?').charAt(0).toUpperCase()) + '</span>';
     return '<li><button class="row-card row-card--animal" type="button" data-open-animal="' + a.id + '">' + thumb +
       '<span class="rec-body"><span class="row-title">' + esc(a.name) + '</span>' +
-      '<span class="row-sub">' + esc(a.species) + ' · ' + esc(a.sex) + (age ? ' · ' + age : '') + '</span>' +
+      '<span class="row-sub">' + esc(a.species) + ' · ' + esc(a.sex) + (isPoultry(a.species) && animalCount(a) > 1 ? ' · ' + animalCount(a).toLocaleString('en-US') + ' birds' : '') + (age ? ' · ' + age : '') + '</span>' +
       '<span class="row-meta"><span class="pill">Tag ' + esc(a.tag) + '</span><span class="pill">' + vcount + ' vaccination' + (vcount === 1 ? '' : 's') + '</span>' + (w ? '<span class="pill pill-gold">' + fmtKg(w.kg) + ' kg</span>' : '') + '</span></span>' +
       '</button></li>';
   }).join('') : '<li class="empty-note">No animals yet. Add your first animal to start its record.</li>';
@@ -1614,29 +1810,44 @@ function renderProfile() {
   $('profileTypes').textContent = typesDisplay();
   $('settingsCountrySub').textContent = country().name + ' · ' + country().currency + ' (' + country().symbol.trim() + ')';
   $('settingsTypesSub').textContent = typesDisplay();
-  if (state.plan === 'pro') {
-    $('planName').textContent = 'Pro plan';
-    $('planDesc').textContent = 'Unlimited animals.';
+  if (state.plan === 'commercial') {
+    $('planName').textContent = 'Commercial plan';
+    $('planDesc').textContent = farmSummary() + ' — unlimited animals and ponds.';
     $('planProgress').style.display = 'none';
     $('upgradeBtn').style.display = 'none';
-  } else if (trialActive()) {
-    $('planName').textContent = 'Free trial';
-    $('planDesc').textContent = 'Free trial — ' + trialLabel() + ' left of unlimited animals.';
+  } else if (state.plan === 'farm') {
+    $('planName').textContent = 'Farm plan';
+    $('planDesc').textContent = farmSummary() + '.';
     $('planProgress').style.display = 'none';
     $('upgradeBtn').style.display = '';
+    $('upgradeBtn').textContent = 'Upgrade to Commercial — $19.99 / month';
+  } else if (state.plan === 'small') {
+    $('planName').textContent = 'Small plan';
+    $('planDesc').textContent = farmSummary() + '.';
+    $('planProgress').style.display = 'none';
+    $('upgradeBtn').style.display = '';
+    $('upgradeBtn').textContent = 'Upgrade to Farm — $2.99 / month';
+  } else if (trialActive()) {
+    $('planName').textContent = 'Free trial';
+    $('planDesc').textContent = 'Free trial — ' + trialLabel() + ' left of unlimited animals and ponds.';
+    $('planProgress').style.display = 'none';
+    $('upgradeBtn').style.display = '';
+    $('upgradeBtn').textContent = 'See plans — from $0.99 / month';
   } else {
     $('planName').textContent = 'Free plan';
-    $('planDesc').textContent = state.animals.length + ' of ' + FREE_ANIMAL_LIMIT + ' animals on the free plan.';
+    $('planDesc').textContent = farmCounts().individuals + ' of ' + FREE_ANIMAL_LIMIT + ' animals · ' + farmCounts().ponds + ' of ' + FREE_POND_LIMIT + ' pond on the free plan.';
     $('planProgress').style.display = '';
-    $('planProgressFill').style.width = Math.min(100, (state.animals.length / FREE_ANIMAL_LIMIT) * 100) + '%';
+    $('planProgressFill').style.width = Math.min(100, (farmCounts().individuals / FREE_ANIMAL_LIMIT) * 100) + '%';
     $('upgradeBtn').style.display = '';
+    $('upgradeBtn').textContent = 'See plans — from $0.99 / month';
   }
 }
 
-/* ---- PayPal Subscriptions: Kua Farmers App plan, $2.99 / month.
+/* ---- PayPal Subscriptions: Kua Farmers App plans.
    The SDK loads only when the upgrade sheet opens, so the app stays
    fully offline until the farmer chooses to pay. On approval the plan
-   flips to Pro on this device and unlocks unlimited animals. */
+   flips on this device — Small, Farm or Commercial — and the new
+   limits apply at once. */
 var paypalSdkPromise = null;
 function loadPayPalSdk() {
   if (window.paypal) return Promise.resolve(true);
@@ -1653,17 +1864,28 @@ function loadPayPalSdk() {
   return paypalSdkPromise;
 }
 var paypalRendered = {};
-function mountPayPalButton(planId, boxId) {
+function mountPayPalButton(planId, boxId, plan) {
   if (paypalRendered[boxId]) return;
   paypalRendered[boxId] = true; /* mark mounting synchronously — the SDK
     resolves asynchronously, so two rapid calls would otherwise both
     render a button into the same container. */
   var box = $(boxId);
   if (!box) { paypalRendered[boxId] = false; return; }
+  var fallbackFor = function () {
+    var map = {};
+    map[PAYPAL_BUTTON_ID] = 'paypalFallback';
+    map[PAYPAL_BUTTON_ID_YEARLY] = 'paypalFallbackYearly';
+    map[PAYPAL_BUTTON_ID_SMALL] = 'paypalFallbackSmall';
+    map[PAYPAL_BUTTON_ID_SMALL_YEARLY] = 'paypalFallbackSmallYearly';
+    map[PAYPAL_BUTTON_ID_COMMERCIAL] = 'paypalFallbackCommercial';
+    map[PAYPAL_BUTTON_ID_COMMERCIAL_YEARLY] = 'paypalFallbackCommercialYearly';
+    var id = map[boxId];
+    return id ? $(id) : null;
+  };
   loadPayPalSdk().then(function (ok) {
     if (!ok || !window.paypal) {
       paypalRendered[boxId] = false; /* allow a retry next time the sheet opens */
-      var fb = boxId === PAYPAL_BUTTON_ID ? $('paypalFallback') : $('paypalFallbackYearly');
+      var fb = fallbackFor();
       if (fb) fb.hidden = false;
       return;
     }
@@ -1673,60 +1895,140 @@ function mountPayPalButton(planId, boxId) {
         return actions.subscription.create({ plan_id: planId });
       },
       onApprove: function (data) {
-        state.plan = 'pro';
+        state.plan = plan || 'farm';
         state.subscriptionId = data.subscriptionID || '';
         save(); render(); closeSheets();
-        toast('Welcome to Pro — unlimited animals for your farm.');
+        toast(state.plan === 'commercial'
+          ? 'Welcome to Commercial — unlimited animals and ponds for your farm.'
+          : state.plan === 'small'
+            ? 'Welcome to Small — rabbits and poultry up to 50 birds.'
+            : 'Welcome to Farm — goats, sheep, pigs, poultry and ponds for your farm.');
       },
       onCancel: function () { toast('No charge made — nothing has changed.'); },
       onError: function () {
-        var fb = boxId === PAYPAL_BUTTON_ID ? $('paypalFallback') : $('paypalFallbackYearly');
+        var fb = fallbackFor();
         if (fb) fb.hidden = false;
         toast('PayPal had a problem — please try again.');
       }
     }).render('#' + boxId);
   });
 }
-/* Monthly $2.99 / month — the original button, unchanged behaviour. A
-   farmer on a free trial can still subscribe before the trial ends. */
-function renderPayPalButton() {
-  if (state.plan === 'pro') return;
-  mountPayPalButton(PAYPAL_PLAN_ID, PAYPAL_BUTTON_ID);
+/* Each paid tier has a monthly and a yearly PayPal button. A button
+   renders only once its plan ID is set — until then the tier shows
+   its price with a "coming soon" line and no dead button. A farmer
+   sees only the tiers above their own plan: Free sees Small, Farm
+   and Commercial; Small sees Farm and Commercial; Farm sees only
+   Commercial; Commercial sees no buy area at all. A farmer on a free
+   trial can still subscribe before the trial ends. */
+function renderPayPalButtonSmall() {
+  if (!PAYPAL_PLAN_ID_SMALL || state.plan !== 'free') return;
+  mountPayPalButton(PAYPAL_PLAN_ID_SMALL, PAYPAL_BUTTON_ID_SMALL, 'small');
 }
-/* Yearly $29.99 / year — renders only once the yearly plan ID is set
-   (see PAYPAL_PLAN_ID_YEARLY). Same approval path as monthly. */
+function renderPayPalButtonSmallYearly() {
+  if (!PAYPAL_PLAN_ID_SMALL_YEARLY || state.plan !== 'free') return;
+  mountPayPalButton(PAYPAL_PLAN_ID_SMALL_YEARLY, PAYPAL_BUTTON_ID_SMALL_YEARLY, 'small');
+}
+/* Farm monthly $2.99 / month — the original button, unchanged
+   behaviour. Shown to Free and Small farmers; a farmer on a free
+   trial can still subscribe before the trial ends. */
+function renderPayPalButton() {
+  if (tierRank(state.plan) >= 2) return;
+  mountPayPalButton(PAYPAL_PLAN_ID, PAYPAL_BUTTON_ID, 'farm');
+}
+/* Farm yearly $29.99 / year — renders only once the yearly plan ID
+   is set (see PAYPAL_PLAN_ID_YEARLY). Same approval path as monthly. */
 function renderPayPalButtonYearly() {
-  if (!PAYPAL_PLAN_ID_YEARLY || state.plan === 'pro') return;
-  mountPayPalButton(PAYPAL_PLAN_ID_YEARLY, PAYPAL_BUTTON_ID_YEARLY);
+  if (!PAYPAL_PLAN_ID_YEARLY || tierRank(state.plan) >= 2) return;
+  mountPayPalButton(PAYPAL_PLAN_ID_YEARLY, PAYPAL_BUTTON_ID_YEARLY, 'farm');
+}
+/* Commercial monthly $19.99 / month — renders only once the
+   commercial plan ID is set. Same approval path, but the plan flips
+   to Commercial. A Small or Farm farmer can subscribe to move up. */
+function renderPayPalButtonCommercial() {
+  if (!PAYPAL_PLAN_ID_COMMERCIAL || state.plan === 'commercial') return;
+  mountPayPalButton(PAYPAL_PLAN_ID_COMMERCIAL, PAYPAL_BUTTON_ID_COMMERCIAL, 'commercial');
+}
+/* Commercial yearly $199.90 / year — same, once its plan ID is set. */
+function renderPayPalButtonCommercialYearly() {
+  if (!PAYPAL_PLAN_ID_COMMERCIAL_YEARLY || state.plan === 'commercial') return;
+  mountPayPalButton(PAYPAL_PLAN_ID_COMMERCIAL_YEARLY, PAYPAL_BUTTON_ID_COMMERCIAL_YEARLY, 'commercial');
 }
 
-/* ---- upgrade sheet: Monthly / Yearly choice + 1-month free trial.
-   The Yearly choice and its PayPal button appear only once the yearly
-   plan ID is set. The trial button shows only before the trial has
-   ever been used — after that, never again, even once it expires. */
-var upgradeBilling = 'monthly';
+/* ---- upgrade sheet: all four tiers, with the farmer's current tier
+   marked and the tier their farm actually needs tagged
+   "Recommended" when it is above their plan. Each paid tier shows
+   its own Monthly / Yearly choice (a choice only appears once its
+   plan ID is set; until then a "coming soon" line). The trial button
+   shows only before the trial has ever been used — after that, never
+   again, even once it expires. */
+var upgradeBilling = { small: 'monthly', farm: 'monthly', commercial: 'monthly' };
 function renderUpgradeSheet() {
-  var yearlyReady = !!PAYPAL_PLAN_ID_YEARLY;
-  $('planChoice').hidden = !yearlyReady;
-  if (!yearlyReady) upgradeBilling = 'monthly';
-  $('monthlyPlan').hidden = upgradeBilling !== 'monthly';
-  $('yearlyPlan').hidden = upgradeBilling !== 'yearly';
-  $('planMonthlyBtn').classList.toggle('is-active', upgradeBilling === 'monthly');
-  $('planYearlyBtn').classList.toggle('is-active', upgradeBilling === 'yearly');
+  var req = requiredTier();
+  var curRank = tierRank(state.plan);
+  /* Current-plan tags and recommended tags. */
+  [['free', 'tierFreeRow', 'tierFreeTag', null],
+   ['small', 'tierSmallRow', 'tierSmallTag', 'tierSmallRec'],
+   ['farm', 'tierFarmRow', 'tierFarmTag', 'tierFarmRec'],
+   ['commercial', 'tierCommercialRow', 'tierCommercialTag', 'tierCommercialRec']].forEach(function (row) {
+    var tier = row[0];
+    $(row[1]).classList.toggle('is-current', state.plan === tier);
+    $(row[2]).hidden = state.plan !== tier;
+    if (row[3]) $(row[3]).hidden = !(tierRank(req) > curRank && req === tier && !trialActive());
+  });
+  /* Current-plan line, in plain words. */
+  $('upgradeCurrentLine').textContent =
+    (tierRank(req) > curRank && !trialActive())
+      ? 'Your farm has outgrown the ' + tierName() + ' plan — ' + tierLabel(req) + ' fits your farm.'
+      : state.plan === 'commercial' ? 'You are on Commercial — unlimited animals and ponds.'
+      : state.plan === 'farm' ? 'You are on Farm — goats, sheep, pigs, poultry and ponds for your farm.'
+      : state.plan === 'small' ? 'You are on Small — rabbits and poultry up to 50 birds.'
+      : trialActive() ? 'Your free trial gives you full access for ' + trialLabel() + '. Everything else stays the same — your records, stock and cash book are already yours.'
+      : 'Your free plan includes 15 animals, 1 poultry flock and 1 pond. Everything else stays the same — your records, stock and cash book are already yours.';
+  /* Buy areas, one per paid tier, each with its own Monthly / Yearly
+     choice. A tier's buy area shows only to farmers below it. */
+  renderTierBuy('small', tierRank(state.plan) < 1, PAYPAL_PLAN_ID_SMALL, PAYPAL_PLAN_ID_SMALL_YEARLY,
+    renderPayPalButtonSmall, renderPayPalButtonSmallYearly);
+  renderTierBuy('farm', tierRank(state.plan) < 2, PAYPAL_PLAN_ID, PAYPAL_PLAN_ID_YEARLY,
+    renderPayPalButton, renderPayPalButtonYearly);
+  renderTierBuy('commercial', tierRank(state.plan) < 3, PAYPAL_PLAN_ID_COMMERCIAL, PAYPAL_PLAN_ID_COMMERCIAL_YEARLY,
+    renderPayPalButtonCommercial, renderPayPalButtonCommercialYearly);
   $('trialBtn').hidden = !(state.plan === 'free' && !state.trialUsed);
-  if (upgradeBilling === 'yearly') renderPayPalButtonYearly();
 }
-function setUpgradeBilling(billing) {
-  upgradeBilling = billing;
+/* One tier's buy area: hides the whole area when the farmer is
+   already on or above the tier; hides the Monthly / Yearly choice
+   until at least one of its plan IDs is set; shows the chosen
+   billing's button (or its "coming soon" line) and mounts it. */
+function renderTierBuy(tier, show, monthlyId, yearlyId, renderMonthly, renderYearly) {
+  var area = $('tierBuy-' + tier);
+  area.hidden = !show;
+  if (!show) return;
+  var billing = upgradeBilling[tier];
+  var monthlyReady = !!monthlyId;
+  var yearlyReady = !!yearlyId;
+  if (!monthlyReady && !yearlyReady) billing = 'monthly';
+  if (!monthlyReady && billing === 'monthly') billing = 'yearly';
+  if (!yearlyReady && billing === 'yearly') billing = 'monthly';
+  upgradeBilling[tier] = billing;
+  $('tierChoice-' + tier).hidden = !(monthlyReady && yearlyReady);
+  $('tierMonthlyBtn-' + tier).classList.toggle('is-active', billing === 'monthly');
+  $('tierYearlyBtn-' + tier).classList.toggle('is-active', billing === 'yearly');
+  $('tierMonthly-' + tier).hidden = billing !== 'monthly';
+  $('tierYearly-' + tier).hidden = billing !== 'yearly';
+  $('tierComingSoon-' + tier).hidden = billing === 'monthly' ? monthlyReady : yearlyReady;
+  if (billing === 'monthly' && monthlyReady) renderMonthly();
+  if (billing === 'yearly' && yearlyReady) renderYearly();
+}
+function setUpgradeBilling(tier, billing) {
+  upgradeBilling[tier] = billing;
   renderUpgradeSheet();
 }
-/* 1-month free trial: Pro for 30 days, no payment, fully offline. */
+/* 1-month free trial: full access for 30 days, no payment, fully offline. */
 function startFreeTrial() {
-  if (state.plan === 'pro' || state.trialUsed) return;
+  if (state.plan !== 'free' || state.trialUsed) return;
   state.trialEndsAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
   state.trialUsed = true;
   save(); render(); closeSheets();
-  toast('Your free month of Pro has started — unlimited animals for 30 days.');
+  toast('Your free month has started — full access for 30 days.');
 }
 
 /* ---- detail sheets ---- */
@@ -1925,7 +2227,7 @@ function openAnimalDetail(id) {
     (a.targetKg && Number(a.targetKg) > 0 ? '<p class="field-hint">Target: ' + fmtKg(a.targetKg) + ' kg' + (latestW ? ' · Now ' + fmtKg(latestW.kg) + ' kg' : '') + '.</p>' : '') +
     '</div>';
   $('animalDetailBody').innerHTML =
-    '<div class="kv"><span>Type</span><b>' + esc(a.species) + ' · ' + esc(a.sex) + (animalAge(a) ? ' · ' + animalAge(a) : '') + '</b></div>' +
+    '<div class="kv"><span>Type</span><b>' + esc(a.species) + ' · ' + esc(a.sex) + (isPoultry(a.species) && animalCount(a) > 1 ? ' · ' + animalCount(a).toLocaleString('en-US') + ' birds' : '') + (animalAge(a) ? ' · ' + animalAge(a) : '') + '</b></div>' +
     (a.dob ? '<div class="kv"><span>Born or bought</span><b>' + fmtDate(a.dob) + '</b></div>' : '') +
     (a.notes ? '<div class="kv"><span>Notes</span><b>' + esc(a.notes) + '</b></div>' : '') +
     '<div class="qr-wrap">' + (qr ? '<img src="' + qr + '" alt="QR tag for ' + esc(a.name) + '">' : '') +
@@ -2004,10 +2306,12 @@ function openAnimalDetail(id) {
     $('animalId').value = a.id;
     $('animalName').value = a.name;
     $('animalSpecies').value = a.species;
+    $('animalCount').value = animalCount(a);
     $('animalSex').value = a.sex;
     $('animalDob').value = a.dob || '';
     $('animalNotes').value = a.notes || '';
     $('animalFormTitle').textContent = 'Edit animal';
+    updateFlockCountVisibility();
     openSheet('sheet-animal-form');
   });
   $('animalDelBtn').addEventListener('click', function () {
@@ -2205,28 +2509,49 @@ function wirePayChoice(id, hintId, hints) {
 }
 
 /* ---- forms and actions ---- */
+function updateFlockCountVisibility() {
+  var poultry = isPoultry($('animalSpecies').value);
+  $('flockCountWrap').hidden = !poultry;
+  if (!poultry) $('animalCount').value = 1;
+}
+function updateBulkSpeciesHint() {
+  var species = $('bulkSpecies').value;
+  var hint = $('bulkSpeciesHint');
+  if (isPoultry(species)) {
+    hint.hidden = false;
+    hint.textContent = 'One flock record is created for the whole batch — no separate record per bird. Name it after the flock, e.g. Layers.';
+  } else {
+    hint.hidden = true;
+  }
+}
 function wireForms() {
   $('animalForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var err = $('animalError');
     var name = $('animalName').value.trim();
     if (!name) { err.textContent = 'Please name the animal.'; err.hidden = false; return; }
+    var species = $('animalSpecies').value;
+    var count = isPoultry(species) ? Math.max(1, Math.floor(Number($('animalCount').value) || 1)) : 1;
     var id = $('animalId').value;
-    if (!id && !isPro() && state.animals.length >= FREE_ANIMAL_LIMIT) {
-      err.hidden = true;
-      closeSheets();
-      openSheet('sheet-upgrade');
-      toast('Free plan holds ' + FREE_ANIMAL_LIMIT + ' animals. Upgrade for unlimited.');
-      return;
+    if (!id) {
+      var check = canAddAnimals(species, count);
+      if (!check.ok) {
+        err.hidden = true;
+        closeSheets();
+        openSheet('sheet-upgrade');
+        toast(check.why + ' ' + limitToast(check.need));
+        return;
+      }
     }
     err.hidden = true;
     var data = {
       name: name,
-      species: $('animalSpecies').value,
+      species: species,
       sex: $('animalSex').value,
       dob: $('animalDob').value || '',
       notes: $('animalNotes').value.trim()
     };
+    if (isPoultry(species)) data.count = count;
     if (id) {
       var a = state.animals.find(function (x) { return x.id === id; });
       if (a) Object.assign(a, data);
@@ -2240,16 +2565,25 @@ function wireForms() {
     }
     save(); closeSheets(); render();
   });
+  /* Show the flock-size field only for poultry species — chickens
+     are kept in flocks, one record per flock. */
+  $('animalSpecies').addEventListener('change', updateFlockCountVisibility);
   /* Bulk-add: create many animals at once, named PREFIX-001,
      PREFIX-002, … Each gets its own id and tag, so its QR code
      (https://kuafarmersapp.com/a/<id>) is its own, exactly like a
      single-added animal. Same defaults as the single form — sex
      defaults to Female (the single form's first option), no dob,
      no notes, no vaccinations. One pass, one save, one render, so
-     500 animals never freeze the UI. Gate: a Free user may only
-     add up to their remaining free slots (15 − current count); if
-     the request exceeds that, NOTHING is created — the upgrade
-     sheet opens instead. Trial/Pro may add up to 500 at once. */
+     500 animals never freeze the UI.
+     Poultry is different: chickens are kept in flocks, so bulk-add
+     creates ONE flock record with count = the entered number (no
+     separate record per bird), named after the prefix. Gate: the
+     add must fit the plan's allowance for that species — Free 15
+     individuals and 1 flock, Small 50 birds/rabbits, Farm 99 medium
+     / 499 birds / 9 cattle. If the request exceeds that, NOTHING
+     is created — the upgrade sheet opens instead. Trial users may
+     add up to 500 at once. */
+  $('bulkSpecies').addEventListener('change', updateBulkSpeciesHint);
   $('bulkAddForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var err = $('bulkAddError');
@@ -2261,15 +2595,27 @@ function wireForms() {
       err.hidden = false;
       return;
     }
-    if (!isPro() && count > FREE_ANIMAL_LIMIT - state.animals.length) {
+    var species = $('bulkSpecies').value;
+    var check = canAddAnimals(species, count);
+    if (!check.ok) {
       err.hidden = true;
       closeSheets();
       openSheet('sheet-upgrade');
-      toast('Free plan holds ' + FREE_ANIMAL_LIMIT + ' animals. Upgrade for unlimited.');
+      toast(check.why + ' ' + limitToast(check.need));
       return;
     }
     err.hidden = true;
-    var species = $('bulkSpecies').value;
+    if (isPoultry(species)) {
+      /* One flock record for the whole batch. */
+      state.animals.push({
+        id: uid(), tag: 'KUA-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
+        name: prefix, species: species, sex: 'Female', count: count, dob: '', notes: '',
+        vaccinations: [], heat: [], breeding: [], photos: [], weights: [], targetKg: '', createdAt: todayStr()
+      });
+      save(); closeSheets(); render();
+      toast('Flock of ' + count + ' ' + species.toLowerCase() + ' added — its QR tag is ready.');
+      return;
+    }
     var seenIds = {};
     var seenTags = {};
     state.animals.forEach(function (x) { seenIds[x.id] = true; seenTags[x.tag] = true; });
@@ -2295,8 +2641,18 @@ function wireForms() {
     var err = $('pondError');
     var name = $('pondName').value.trim();
     if (!name) { err.textContent = 'Please name the pond.'; err.hidden = false; return; }
-    err.hidden = true;
     var id = $('pondId').value;
+    if (!id) {
+      var pcheck = canAddPond();
+      if (!pcheck.ok) {
+        err.hidden = true;
+        closeSheets();
+        openSheet('sheet-upgrade');
+        toast(pcheck.why + ' ' + limitToast(pcheck.need));
+        return;
+      }
+    }
+    err.hidden = true;
     var data = {
       name: name, species: $('pondSpecies').value,
       count: Number($('pondCount').value) || 0,
@@ -2694,28 +3050,43 @@ function wireButtons() {
   $('tilePlots').addEventListener('click', function () { showTab('records'); showRec('crops'); });
   $('tileStock').addEventListener('click', function () { showTab('stock'); });
   $('addAnimalBtn').addEventListener('click', function () {
-    if (!isPro() && state.animals.length >= FREE_ANIMAL_LIMIT) {
+    if (!canAddAnything()) {
       openSheet('sheet-upgrade');
-      toast('Free plan holds ' + FREE_ANIMAL_LIMIT + ' animals. Upgrade for unlimited.');
+      toast(limitToast());
       return;
     }
     $('animalForm').reset();
     $('animalId').value = '';
+    $('animalCount').value = 1;
     $('animalFormTitle').textContent = 'Add animal';
+    updateFlockCountVisibility();
     openSheet('sheet-animal-form');
   });
   $('scanQrBtn').addEventListener('click', function () { openScanner(); });
   $('bulkAddBtn').addEventListener('click', function () {
     $('bulkAddForm').reset();
     $('bulkAddError').hidden = true;
-    var remaining = FREE_ANIMAL_LIMIT - state.animals.length;
-    $('bulkAddHint').textContent = isPro()
-      ? 'Each animal gets its own name, tag and QR code. Pro — add up to 500 at once.'
-      : 'Each animal gets its own name, tag and QR code. Free plan: ' + Math.max(0, remaining) + ' of ' + FREE_ANIMAL_LIMIT + ' slots left — add more with Pro or a free trial.';
+    updateBulkSpeciesHint();
+    var c = farmCounts();
+    $('bulkAddHint').textContent = trialActive()
+      ? 'Free trial — unlimited animals for ' + trialLabel() + '. Each animal gets its own name, tag and QR code.'
+      : state.plan === 'commercial'
+        ? 'Unlimited animals on your plan — add up to 500 at once. Each animal gets its own name, tag and QR code.'
+        : state.plan === 'farm'
+          ? 'Farm plan: up to 99 goats, sheep and pigs, 499 birds and rabbits, 9 cattle. Each animal gets its own name, tag and QR code.'
+          : state.plan === 'small'
+            ? 'Small plan: rabbits and poultry up to 50 birds together. Each flock gets its own name, tag and QR code.'
+            : 'Free plan: up to 15 animals and 1 poultry flock. Each animal gets its own name, tag and QR code.';
     openSheet('sheet-bulk-add');
   });
   $('scannerClose').addEventListener('click', function () { closeScanner(); });
   $('addPondBtn').addEventListener('click', function () {
+    var pcheck = canAddPond();
+    if (!pcheck.ok) {
+      openSheet('sheet-upgrade');
+      toast(pcheck.why + ' ' + limitToast(pcheck.need));
+      return;
+    }
     $('pondForm').reset();
     $('pondId').value = '';
     $('pondFormTitle').textContent = 'Add pond';
@@ -2841,8 +3212,10 @@ function wireButtons() {
   });
   $('upgradeBtn').addEventListener('click', function () { openSheet('sheet-upgrade'); });
   $('trialBtn').addEventListener('click', startFreeTrial);
-  $('planMonthlyBtn').addEventListener('click', function () { setUpgradeBilling('monthly'); });
-  $('planYearlyBtn').addEventListener('click', function () { setUpgradeBilling('yearly'); });
+  ['small', 'farm', 'commercial'].forEach(function (tier) {
+    $('tierMonthlyBtn-' + tier).addEventListener('click', function () { setUpgradeBilling(tier, 'monthly'); });
+    $('tierYearlyBtn-' + tier).addEventListener('click', function () { setUpgradeBilling(tier, 'yearly'); });
+  });
   $('installGuideBtn').addEventListener('click', function () { openSheet('sheet-install-guide'); });
   $('exportBtn').addEventListener('click', function () {
     downloadFile('kua-farmers-backup-' + todayStr() + '.json', JSON.stringify(state, null, 2), 'application/json');
