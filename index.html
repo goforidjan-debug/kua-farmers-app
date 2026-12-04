@@ -189,6 +189,18 @@
         font-size:12.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
         padding:5px 12px;border-radius:999px;margin-bottom:16px;
       }
+      /* Each plan is a drop-down: the header (name + price) is always
+         visible; the details open on tap. Only one plan is open at a
+         time; the open one turns its chevron upside down. */
+      .plan summary{display:block;list-style:none;cursor:pointer;}
+      .plan summary::-webkit-details-marker{display:none;}
+      .plan-head-top{display:flex;align-items:center;gap:8px;margin-bottom:16px;}
+      .plan-head-top .tag{margin-bottom:0;}
+      .plan-head .plan-name,.plan-head .price{display:block;}
+      .plan-chev{flex:none;margin-left:auto;color:var(--green);transition:transform .2s ease;}
+      .plan.pro .plan-chev{color:#fff;}
+      .plan[open ] .plan-chev{transform:rotate(180deg);}
+      .plan-body{display:flex;flex-direction:column;flex:1;}
       .pay-note{margin-top:22px;max-width:860px;background:var(--gold-soft);border:1px solid #eadfae;border-radius:var(--radius);padding:18px 22px;font-size:15.5px;color:#5c4a08;}
       .pay-note strong{color:var(--green);}
       @media (max-width:1000px){ .plans{grid-template-columns:1fr 1fr;} }
@@ -420,53 +432,70 @@
             <p>Start free. Upgrade only when your farm outgrows the free plan.</p>
           </div>
           <div class="plans">
-            <div class="plan">
-              <div class="plan-name">Free</div>
-              <div class="price">$0</div>
-              <div class="per">Free forever — no payment needed</div>
-              <ul>
+            <details class="plan" id="plan-free">
+              <summary class="plan-head">
+                <span class="plan-head-top"><svg class="plan-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span class="plan-name">Free</span>
+                <span class="price">$0</span>
+              </summary>
+              <div class="plan-body">
+                <div class="per">Free forever — no payment needed</div>
+                <ul>
                 <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Up to 15 animals, 1 poultry flock and 1 pond — no crop plots</li>
                 <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything included — QR tags, ponds, cash book, stock, sales and invoices</li>
                 <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Reminders, prices and weather on your home screen</li>
               </ul>
-              <a class="btn btn-outline" href="https://kuafarmersapp.com/app/">Start farming free</a>
-            </div>
-            <div class="plan">
-              <span class="tag">For rabbits, poultry &amp; crops</span>
-              <div class="plan-name" style="color:var(--gold);">Small</div>
-              <div class="price">$0.99</div>
-              <div class="per">Per month — or $9.90 a year (two months free). Paid with PayPal; cancel anytime from your PayPal account</div>
-              <ul>
+                <a class="btn btn-outline" href="https://kuafarmersapp.com/app/">Start farming free</a>
+              </div>
+            </details>
+            <details class="plan" id="plan-small">
+              <summary class="plan-head">
+                <span class="plan-head-top"><span class="tag">For rabbits, poultry &amp; crops</span><svg class="plan-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span class="plan-name" style="color:var(--gold);">Small</span>
+                <span class="price">$0.99</span>
+              </summary>
+              <div class="plan-body">
+                <div class="per">Per month — or $9.90 a year (two months free). Paid with PayPal; cancel anytime from your PayPal account</div>
+                <ul>
                 <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Rabbits and poultry up to 50 birds together, 1 pond, up to 5 acres of crops</li>
                 <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything in Free — QR tags, ponds, crops, cash book, stock, sales and invoices</li>
                 <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>For small poultry and rabbit farms — upgrade when you need it, cancel anytime</li>
               </ul>
-              <a class="btn btn-gold" href="https://kuafarmersapp.com/app/#upgrade">Open the app</a>
-            </div>
-            <div class="plan pro">
-              <span class="tag">For growing farms</span>
-              <div class="plan-name" style="color:var(--gold);">Farm</div>
-              <div class="price">$2.99</div>
-              <div class="per">Per month — or $29.99 a year (save $5.89). Paid with PayPal; cancel anytime from your PayPal account</div>
-              <ul>
+                <a class="btn btn-gold" href="https://kuafarmersapp.com/app/#upgrade">Open the app</a>
+              </div>
+            </details>
+            <details class="plan pro" id="plan-farm" open>
+              <summary class="plan-head">
+                <span class="plan-head-top"><span class="tag">For growing farms</span><span class="tag popular">Most popular</span><svg class="plan-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span class="plan-name" style="color:var(--gold);">Farm</span>
+                <span class="price">$2.99</span>
+              </summary>
+              <div class="plan-body">
+                <div class="per">Per month — or $29.99 a year (save $5.89). Paid with PayPal; cancel anytime from your PayPal account</div>
+                <ul>
                 <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#D4AF37" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Goats, sheep &amp; pigs up to 99 · poultry up to 499 · cattle up to 9 · ponds up to 4 · up to 20 acres</li>
                 <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#D4AF37" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything in Free — QR tags, ponds, crops, cash book, stock, sales and invoices</li>
                 <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#D4AF37" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>For farms growing past the free plan — upgrade when you need it, cancel anytime</li>
               </ul>
-              <a class="btn btn-gold" href="https://kuafarmersapp.com/app/#upgrade">Open the app</a>
-            </div>
-            <div class="plan">
-              <span class="tag">For big farms</span>
-              <div class="plan-name" style="color:var(--gold);">Commercial</div>
-              <div class="price">$19.99</div>
-              <div class="per">Per month — or $199.90 a year (two months free). Paid with PayPal; cancel anytime from your PayPal account</div>
-              <ul>
+                <a class="btn btn-gold" href="https://kuafarmersapp.com/app/#upgrade">Open the app</a>
+              </div>
+            </details>
+            <details class="plan" id="plan-commercial">
+              <summary class="plan-head">
+                <span class="plan-head-top"><span class="tag">For big farms</span><svg class="plan-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span class="plan-name" style="color:var(--gold);">Commercial</span>
+                <span class="price">$19.99</span>
+              </summary>
+              <div class="plan-body">
+                <div class="per">Per month — or $199.90 a year (two months free). Paid with PayPal; cancel anytime from your PayPal account</div>
+                <ul>
                 <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Unlimited animals, ponds and acres — no limit at all</li>
                 <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything in Farm — QR tags, ponds, crops, cash book, stock, sales and invoices</li>
                 <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>For big farms: 500+ birds, 10+ cattle, 100+ goats, sheep &amp; pigs, 5+ ponds, or over 20 acres</li>
               </ul>
-              <a class="btn btn-gold" href="https://kuafarmersapp.com/app/#upgrade">Open the app</a>
-            </div>
+                <a class="btn btn-gold" href="https://kuafarmersapp.com/app/#upgrade">Open the app</a>
+              </div>
+            </details>
           </div>
           <div class="pay-note">
             <strong>Pay with PayPal.</strong> Small is $0.99 a month or $9.90 a year, Farm is $2.99 a month or $29.99 a year, and Commercial is $19.99 a month or $199.90 a year, all paid through PayPal. A farm pays the highest plan its animals, ponds and acres reach — a cattle farmer never pays the same as a rabbit farmer, a 5,000-bird poultry farm never pays the same as a 50-bird one, and a 25-acre crop farm never pays the same as a 2-acre one. In the app, tap Upgrade and pay with PayPal — you can cancel anytime from your PayPal account. The Free plan is fully open today, no payment needed.
@@ -557,6 +586,13 @@
          that old worker so the website is served at "/" instead. -->
     <script>
       if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').catch(function () {}); }
+      /* Pricing drop-downs: only one plan open at a time. */
+      document.querySelectorAll('.plans .plan').forEach(function (card) {
+        card.addEventListener('toggle', function () {
+          if (!card.open) return;
+          document.querySelectorAll('.plans .plan').forEach(function (other) { if (other !== card) other.open = false; });
+        });
+      });
     </script>
 
   </body>
