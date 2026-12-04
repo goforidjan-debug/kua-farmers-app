@@ -2216,7 +2216,7 @@ function wireClicks() {
         return;
       }
       if (el.hasAttribute('data-inv-download')) {
-        var doc = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + esc(inv.number) + '</title><style>body{font-family:Arial,sans-serif;max-width:640px;margin:24px auto;padding:0 16px;color:#14201a}h2{color:#092b1d}.inv-table{width:100%;border-collapse:collapse;margin:12px 0}.inv-table th,.inv-table td{border-bottom:1px solid #ddd;padding:8px 4px;text-align:left}</style></head><body>' + invoiceDocHtml(inv) + '</body></html>';
+        var doc = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + esc(inv.number) + '</title><style>body{font-family:Arial,sans-serif;max-width:640px;margin:24px auto;padding:0 16px;color:#14201a}h2{color:#115740}.inv-table{width:100%;border-collapse:collapse;margin:12px 0}.inv-table th,.inv-table td{border-bottom:1px solid #ddd;padding:8px 4px;text-align:left}</style></head><body>' + invoiceDocHtml(inv) + '</body></html>';
         downloadFile('invoice-' + inv.number + '.html', doc, 'text/html');
         toast('Invoice downloaded — open it to print.');
         return;

@@ -1,7 +1,8 @@
 /* Kua Farmers App — styles.
    Godwin's rules: white background, green and gold text, flat modern
-   buttons, no arrows. Primary green is the deep shade from his reference
-   screenshots: rgb(9, 43, 29). */
+   buttons, no arrows. Primary green is a diagonal gradient from his deep
+   shade rgb(9, 43, 29) to Pantone 343 C #115740; gold is a gradient too
+   (#c9971c to #e8b93b). The Kua logo itself is unchanged. */
 :root {
   --green-950: #06231a;
   --green-900: #0a2e20;
@@ -12,7 +13,11 @@
   --green-500: #2c8a58;
   --green-100: #dcefe2;
   --green-50: #eef6ef;
-  --green: #0a2e20;
+  --green: #115740;
+  --green-dark: #092b1d;
+  --green-grad: linear-gradient(135deg, #092b1d 0%, #115740 100%);
+  --green-grad-btn: linear-gradient(90deg, #092b1d 0%, #115740 100%);
+  --gold-grad: linear-gradient(90deg, #c9971c 0%, #e8b93b 100%);
   --green-soft: #0d3826;
   --green-pale: #eef6ef;
   --gold: #c9971c;
@@ -70,8 +75,8 @@ button { font-family: inherit; }
   background: var(--green-pale);
   color: var(--green);
 }
-.btn-primary { background: var(--green); color: #fff; }
-.btn-gold { background: var(--gold); color: #fff; }
+.btn-primary { background: var(--green-grad-btn); color: #fff; }
+.btn-gold { background: var(--gold-grad); color: #fff; }
 .btn-ghost { background: #fff; color: var(--green); border: 1.5px solid var(--green); }
 .btn-danger { background: var(--danger); color: #fff; }
 .btn-danger-ghost { background: var(--red-soft); color: var(--danger); }
@@ -105,7 +110,7 @@ textarea.input { resize: vertical; }
 /* ---- sign-up footer: feature tiles, exactly as the prototype ---- */
 .ob-free { text-align: center; margin-top: 12px; font-size: .72rem; color: #4c6154; }
 .ob-feats { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 20px; }
-.ob-feats div { background: #f6faf4; border: 1px solid #e2ece1; border-radius: 14px; padding: 11px 12px; font-size: .8rem; font-weight: 700; color: #0a2e20; }
+.ob-feats div { background: #f6faf4; border: 1px solid #e2ece1; border-radius: 14px; padding: 11px 12px; font-size: .8rem; font-weight: 700; color: var(--green); }
 .ob-feats span { display: block; color: #4c6154; font-weight: 600; font-size: .74rem; margin-top: 2px; }
 .ob-policies { margin-top: 14px; }
 .ob-policies a { color: var(--green); font-weight: 700; }
@@ -132,7 +137,7 @@ textarea.input { resize: vertical; }
   flex-direction: column;
   gap: 2px;
 }
-.type-card.selected { border-color: #0a2e20; background: #eef6ef; }
+.type-card.selected { border-color: var(--green); background: #eef6ef; }
 .type-card::after {
   content: "";
   position: absolute;
@@ -146,8 +151,8 @@ textarea.input { resize: vertical; }
 }
 .type-card.selected::after {
   content: "✓";
-  background: #0a2e20;
-  border-color: #0a2e20;
+  background: var(--green-grad-btn);
+  border-color: #115740;
   color: #fff;
   font-size: 13px;
   font-weight: 800;
@@ -180,7 +185,7 @@ textarea.input { resize: vertical; }
 }
 .hdr-avatar {
   width: 46px; height: 46px; border-radius: 14px; border: 2px solid #c9971c;
-  background: var(--green); color: #fff; font-weight: 800; font-size: 1.1rem;
+  background: var(--green-grad-btn); color: #fff; font-weight: 800; font-size: 1.1rem;
   cursor: pointer; overflow: hidden; padding: 0; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
 }
@@ -207,7 +212,7 @@ textarea.input { resize: vertical; }
 .card-sub { color: var(--muted); margin: -2px 0 10px; font-size: .95rem; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .card-head .card-eyebrow { margin-bottom: 0; }
-.weather-card { background: linear-gradient(150deg, #06231a 0%, #0a2e20 55%, #11402c 100%); color: #fff; border-color: #0a2e20; border-radius: 24px; padding: 20px; position: relative; overflow: hidden; }
+.weather-card { background: var(--green-grad); color: #fff; border-color: #115740; border-radius: 24px; padding: 20px; position: relative; overflow: hidden; }
 .weather-card::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 88% 0%, rgba(232, 185, 59, .35), rgba(232, 185, 59, 0) 55%); pointer-events: none; }
 .weather-card > * { position: relative; }
 .weather-top { display: flex; justify-content: space-between; gap: 12px; }
@@ -252,13 +257,13 @@ textarea.input { resize: vertical; }
 .money-value { margin: 2px 0 0; font-size: 1.02rem; font-weight: 800; color: var(--ink); }
 .money-value.green { color: var(--green); }
 .money-value.gold { color: var(--gold); }
-.money-cell-dark { background: #0a2e20; border-color: #0a2e20; }
+.money-cell-dark { background: var(--green-grad); border-color: #115740; }
 .money-cell-dark .money-label { color: #e8b93b; }
 .money-cell-dark .money-value { color: #fff; }
 .quick-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .quick-action { min-height: 78px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 4px; cursor: pointer; font-family: inherit; font-size: .8rem; font-weight: 700; color: var(--green); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
 .quick-action > span:last-child { white-space: nowrap; }
-.quick-action-gold { background: #c9971c; border-color: #c9971c; color: #fff; }
+.quick-action-gold { background: var(--gold-grad); border-color: #c9971c; color: #fff; }
 .quick-action-ico { width: 22px; height: 22px; }
 .quick-action-ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .farm-tiles-title { margin: 2px 0 10px; font-size: .8rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); }
@@ -300,7 +305,7 @@ textarea.input { resize: vertical; }
   background: #faf1d7; color: #8a6508; border-radius: var(--radius);
   padding: 12px 14px; font-weight: 700; margin-bottom: 14px;
 }
-.low-bar { height: 7px; border-radius: 999px; background: #c9971c; margin: 2px 0 8px; }
+.low-bar { height: 7px; border-radius: 999px; background: var(--gold-grad); margin: 2px 0 8px; }
 .low-bar-zero { background: #c0392b; }
 .plan-note { color: var(--muted); font-size: .9rem; margin: 0 0 10px; }
 .qty-stepper { display: inline-flex; align-items: center; gap: 8px; }
@@ -316,7 +321,7 @@ textarea.input { resize: vertical; }
   flex: 1; border: 0; background: transparent; color: var(--green);
   font-weight: 700; font-size: .95rem; padding: 9px 4px; border-radius: 9px; cursor: pointer;
 }
-.seg-btn.active { background: var(--green); color: #fff; }
+.seg-btn.active { background: var(--green-grad-btn); color: #fff; }
 
 /* ---- tab bar ---- */
 .tabbar {
@@ -331,7 +336,7 @@ textarea.input { resize: vertical; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   color: var(--muted); font-size: .68rem; font-weight: 700; padding: 4px 2px; min-height: 52px;
 }
-.tab.active { background: var(--green); color: #fff; border-radius: 999px; }
+.tab.active { background: var(--green-grad-btn); color: #fff; border-radius: 999px; }
 .tab-ico { width: 24px; height: 24px; }
 .tab-ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -344,8 +349,8 @@ textarea.input { resize: vertical; }
 .profile-farm { margin: 0; font-weight: 700; }
 .profile-meta { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
 .profile-types { font-weight: 700; color: var(--green); margin: 0 0 8px; }
-.profile-types-chip { display: inline-block; background: #eef6ef; color: #0a2e20; border-radius: 999px; padding: 4px 10px; font-size: .8rem; font-weight: 700; margin: 12px 0 0; width: max-content; max-width: 100%; }
-.plan-card { border-color: var(--gold); background: linear-gradient(160deg, #06231a, #0a2e20); color: #fff; }
+.profile-types-chip { display: inline-block; background: #eef6ef; color: var(--green); border-radius: 999px; padding: 4px 10px; font-size: .8rem; font-weight: 700; margin: 12px 0 0; width: max-content; max-width: 100%; }
+.plan-card { border-color: var(--gold); background: var(--green-grad); color: #fff; }
 .plan-card .card-eyebrow { color: #e8b93b; }
 .plan-name { font-size: 1.2rem; font-weight: 800; color: var(--green); margin: 0 0 4px; }
 .plan-card .plan-name { color: #fff; }
@@ -438,7 +443,7 @@ a.settings-row { text-decoration: none; }
 /* ---- toast ---- */
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: 104px; background: var(--green); color: #fff; font-weight: 700;
+  bottom: 104px; background: var(--green-grad-btn); color: #fff; font-weight: 700;
   padding: 12px 18px; border-radius: 13px; z-index: 60; max-width: 92vw; text-align: center;
   box-shadow: 0 4px 16px rgba(0, 0, 0, .25);
 }
@@ -456,6 +461,6 @@ a.settings-row { text-decoration: none; }
 .inv-head img { width: 54px; height: 54px; object-fit: contain; }
 .inv-table { width: 100%; border-collapse: collapse; margin: 12px 0; }
 .inv-table th, .inv-table td { border-bottom: 1px solid #ddd; padding: 8px 4px; text-align: left; }
-.inv-table th { color: #092b1d; }
+.inv-table th { color: var(--green); }
 .inv-total-row td { font-weight: 800; font-size: 1.1rem; }
-.paid-stamp { display: inline-block; border: 2px solid #092b1d; color: #092b1d; border-radius: 8px; padding: 4px 12px; font-weight: 800; letter-spacing: .08em; }
+.paid-stamp { display: inline-block; border: 2px solid var(--green); color: var(--green); border-radius: 8px; padding: 4px 12px; font-weight: 800; letter-spacing: .08em; }
