@@ -543,6 +543,7 @@ a.settings-row { text-decoration: none; }
 .inv-doc h2 { font-size: 1.35rem; }
 .inv-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 16px; }
 .inv-head img { width: 54px; height: 54px; object-fit: contain; }
+.inv-logo--initials { width: 54px; height: 54px; flex: none; display: flex; align-items: center; justify-content: center; background: var(--green-grad-btn); color: #fff; font-weight: 800; font-size: 1.3rem; border-radius: 12px; }
 .inv-table { width: 100%; border-collapse: collapse; margin: 12px 0; }
 .inv-table th, .inv-table td { border-bottom: 1px solid #ddd; padding: 8px 4px; text-align: left; }
 .inv-table th { color: var(--green); }
