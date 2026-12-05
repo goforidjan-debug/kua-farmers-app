@@ -277,6 +277,7 @@ textarea.input { resize: vertical; }
 .quick-action { min-height: 78px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 4px; cursor: pointer; font-family: inherit; font-size: .8rem; font-weight: 700; color: var(--green); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
 .quick-action > span:last-child { white-space: nowrap; }
 .quick-action-gold { background: var(--gold-grad); border-color: #c9971c; color: #000; }
+.quick-action:disabled { opacity: .5; cursor: default; }
 .quick-action-ico { width: 22px; height: 22px; }
 .quick-action-ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .farm-tiles-title { margin: 2px 0 10px; font-size: .8rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); }
@@ -381,6 +382,7 @@ textarea.input { resize: vertical; }
   color: var(--muted); font-size: .75rem; font-weight: 700; padding: 4px 2px; min-height: 52px;
 }
 .tab.active { background: var(--green-grad-btn); color: #fff; border-radius: 999px; }
+.tab:disabled { opacity: .4; cursor: default; }
 .tab-ico { width: 24px; height: 24px; }
 .tab-ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 

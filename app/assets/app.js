@@ -750,7 +750,7 @@ function fmtAcres(n) {
 }
 /* Head counts for the whole farm, by group. */
 function farmCounts() {
-  var c = { birds: 0, rabbits: 0, medium: 0, cattle: 0, individuals: 0, flocks: 0, ponds: state.ponds.length, acres: 0 };
+  var c = { birds: 0, rabbits: 0, medium: 0, cattle: 0, individuals: 0, flocks: 0, ponds: state.ponds.length, plots: state.plots.length, acres: 0 };
   state.animals.forEach(function (a) {
     var g = speciesGroup(a.species);
     if (g === 'poultry') { c.birds += animalCount(a); c.flocks++; }
@@ -792,28 +792,43 @@ function tierRank(tier) { return TIER_RANK[tier] || 0; }
    acres. */
 function requiredTierFor(c) {
   var small = c.birds + c.rabbits;
-  var animalTier = 'free';
-  if (small >= 500 || c.cattle >= 10 || c.medium >= 100 || c.ponds >= 5) animalTier = 'commercial';
-  else if (c.cattle >= 1 || c.medium >= 1 || c.ponds >= 2 || small >= 51) animalTier = 'farm';
-  else if (c.flocks > 1 || c.individuals > FREE_ANIMAL_LIMIT) animalTier = 'small';
   var a = c.acres || 0;
+  /* Commercial size is commercial whatever else fits: 500+ birds or
+     rabbits, 10+ cattle, 100+ goats/sheep/pigs, 5+ ponds, over 20
+     acres. */
+  if (small >= 500 || c.cattle >= 10 || c.medium >= 100 || c.ponds >= 5 || a > 20) return 'commercial';
+  /* A farm inside the Free allowance needs no paid tier: 15
+     individuals of any kind, 1 poultry flock of any size, 1 pond,
+     NO crop plots. (Before this fix, any goat, sheep or pig forced
+     Farm here — even a single animal inside the Free allowance —
+     so the upgrade sheet wrongly told Free farmers with a goat
+     that they had outgrown Free, and the limit check shut their
+     tabs.) */
+  if (c.individuals <= FREE_ANIMAL_LIMIT && c.flocks <= 1 && c.ponds <= 1 && c.plots === 0 && a === 0) return 'free';
+  var animalTier = 'free';
+  if (c.cattle >= 1 || c.medium >= 1 || c.ponds >= 2 || small >= 51) animalTier = 'farm';
+  else if (c.flocks > 1 || c.individuals > FREE_ANIMAL_LIMIT || c.plots > 0) animalTier = 'small';
   var acresTier = 'free';
-  if (a > 20) acresTier = 'commercial';
-  else if (a > 5) acresTier = 'farm';
+  if (a > 5) acresTier = 'farm';
   else if (a > 0) acresTier = 'small';
   return tierRank(animalTier) >= tierRank(acresTier) ? animalTier : acresTier;
 }
 function requiredTier() {
   return requiredTierFor(farmCounts());
 }
-/* Which tier the farm would require if this add went ahead. */
+/* Which tier the farm would require if this add went ahead. Every
+   count the add changes must move together — the group (medium,
+   cattle, rabbits, birds) AND the totals (individuals, flocks) —
+   or the Free-fit check reads stale totals. (Before this fix the
+   group moved but the totals did not, so a 16th goat still looked
+   like 15 individuals and "fit" Free.) */
 function neededTierForAdd(species, n) {
   var c = farmCounts();
   var g = speciesGroup(species);
-  if (g === 'poultry') c.birds += n;
-  else if (g === 'rabbit') c.rabbits += n;
-  else if (g === 'cattle') c.cattle += n;
-  else c.medium += n;
+  if (g === 'poultry') { c.birds += n; c.flocks += 1; }
+  else if (g === 'rabbit') { c.rabbits += n; c.individuals += n; }
+  else if (g === 'cattle') { c.cattle += n; c.individuals += n; }
+  else { c.medium += n; c.individuals += n; }
   return requiredTierFor(c);
 }
 function trialActive() {
@@ -893,6 +908,44 @@ function canAddPlot(acres) {
   if (totalAcres() + acres > limit) return { ok: false, need: state.plan === 'small' ? 'farm' : 'commercial', why: state.plan === 'small' ? 'Small covers up to 5 acres of crops. Farm covers up to 20 acres.' : 'Farm covers up to 20 acres of crops. Commercial is unlimited.' };
   return { ok: true };
 }
+/* Can this farm add ANY crop plot at all? Free holds no plots;
+   Small holds up to 5 acres in total, Farm up to 20 — so the plot
+   button is off once the farm's total acres reach the cap. A plot
+   must fit within the remaining acres. */
+function canAddAnyPlot() {
+  if (trialActive() || state.plan === 'commercial') return true;
+  if (state.plan === 'free') return false;
+  return totalAcres() < (state.plan === 'small' ? 5 : 20);
+}
+/* The next tier above the farmer's current plan — the lowest tier
+   that lets them add again. Used when an add is refused before a
+   species is known (the Add-animal button), so the upgrade sheet
+   opens on the right tier. */
+function nextTierUp() {
+  if (state.plan === 'free') return 'small';
+  if (state.plan === 'small') return 'farm';
+  return 'commercial';
+}
+/* Is this farm at (or over) its plan limit? True when the farm
+   already needs a higher tier than it is on, or when nothing more
+   can be added under the plan at all — every capped add is full.
+   Trial and Commercial are never over the limit. While true, the
+   add buttons, the Sell / Invoice / reminder shortcuts, and the
+   My Farm, Stock and Money tabs are all off — the farmer can still
+   see Home and Profile and open the upgrade sheet, and nothing is
+   deleted: the records are all still on the phone and come back
+   the moment the farmer upgrades or starts a trial. */
+function isOverPlanLimit() {
+  if (trialActive() || state.plan === 'commercial') return false;
+  if (tierRank(requiredTier()) > tierRank(state.plan)) return true;
+  return !canAddAnything() && !canAddPond().ok && !canAddAnyPlot();
+}
+/* The tier a refused add actually needs, so the upgrade sheet opens
+   on it with the "Recommended" tag. Set by a refused add just
+   before it opens the sheet; null everywhere else, so the sheet
+   falls back to the tier the farm's current counts require.
+   Reset whenever the sheets close. */
+var upgradeNeedTier = null;
 function tierName() {
   if (state.plan === 'commercial') return 'Commercial';
   if (state.plan === 'farm') return 'Farm';
@@ -1140,6 +1193,7 @@ function openSheet(id) {
   if (id === 'sheet-upgrade') { upgradeOpenTier = null; renderUpgradeSheet(); }
 }
 function closeSheets() {
+  upgradeNeedTier = null;
   if (openSheetId) { $(openSheetId).hidden = true; openSheetId = null; }
   $('sheetBackdrop').hidden = true;
   document.body.style.overflow = '';
@@ -1303,6 +1357,9 @@ function initOnboarding() {
 var currentTab = 'home';
 var currentRec = 'animals';
 function showTab(name) {
+  /* A tab that is shut by the plan limit does not open — tapping it
+     does nothing. Home and Profile always open. */
+  if ((name === 'records' || name === 'stock' || name === 'money') && isOverPlanLimit()) return;
   var adp = $('animalDetailPage');
   if (adp) adp.hidden = true;
   document.body.style.overflow = '';
@@ -2113,7 +2170,7 @@ function setUpgradeOpenTier(tier) {
   renderUpgradeSheet();
 }
 function renderUpgradeSheet() {
-  var req = requiredTier();
+  var req = upgradeNeedTier || requiredTier();
   var curRank = tierRank(state.plan);
   /* Current-plan tags and recommended tags. */
   [['free', 'tierFreeRow', 'tierFreeTag', null],
@@ -2656,6 +2713,43 @@ function render() {
   renderStock();
   renderMoney();
   renderProfile();
+  renderLimitStates();
+}
+
+/* Add buttons, money shortcuts and tabs under the plan limit.
+   Each add button is off only when its OWN cap is hit — a farmer
+   at their animal limit can still add a pond, and vice versa.
+   The three tabs shut together, only when the farm is at (or over)
+   its plan limit as a whole: then the farmer can still see Home
+   and Profile and reach the upgrade sheet, but My Farm, Stock and
+   Money do not open. Disabled buttons and tabs look disabled
+   (greyed) and tapping them does nothing. */
+function renderLimitStates() {
+  var over = isOverPlanLimit();
+  var canAnimals = canAddAnything();
+  $('addAnimalBtn').disabled = !canAnimals;
+  $('bulkAddBtn').disabled = !canAnimals;
+  $('addPondBtn').disabled = !canAddPond().ok;
+  $('addPlotBtn').disabled = !canAddAnyPlot();
+  /* The home "Add" shortcut opens the first farm type's add form,
+     so it is off exactly when that form's button is off. */
+  var qaOff = hasType('livestock') ? !canAnimals
+    : hasType('fish') ? !canAddPond().ok
+    : hasType('crop') ? !canAddAnyPlot() : true;
+  $('qaAdd').disabled = qaOff;
+  /* Over the limit: the money actions and the reminder shortcut go
+     grey with the tabs — Home stays view-only. */
+  $('qaSale').disabled = over;
+  $('qaInvoice').disabled = over;
+  $('qaReminder').disabled = over;
+  $('addReminderBtn').disabled = over;
+  document.querySelectorAll('.tab').forEach(function (b) {
+    var t = b.getAttribute('data-tab');
+    b.disabled = over && (t === 'records' || t === 'stock' || t === 'money');
+  });
+  /* If the farmer is looking at a tab that just shut, send them
+     Home — Home and Profile are never shut. */
+  if (over && currentTab !== 'home' && currentTab !== 'profile') showTab('home');
 }
 
 /* Which side of a Paid now / On credit choice is active ('paid' if
@@ -2711,6 +2805,8 @@ function wireForms() {
         err.hidden = true;
         closeSheets();
         openSheet('sheet-upgrade');
+        upgradeNeedTier = check.need;
+        renderUpgradeSheet();
         toast(check.why + ' ' + limitToast(check.need));
         return;
       }
@@ -2773,6 +2869,8 @@ function wireForms() {
       err.hidden = true;
       closeSheets();
       openSheet('sheet-upgrade');
+      upgradeNeedTier = check.need;
+      renderUpgradeSheet();
       toast(check.why + ' ' + limitToast(check.need));
       return;
     }
@@ -2820,6 +2918,8 @@ function wireForms() {
         err.hidden = true;
         closeSheets();
         openSheet('sheet-upgrade');
+        upgradeNeedTier = pcheck.need;
+        renderUpgradeSheet();
         toast(pcheck.why + ' ' + limitToast(pcheck.need));
         return;
       }
@@ -2863,6 +2963,8 @@ function wireForms() {
         err.hidden = true;
         closeSheets();
         openSheet('sheet-upgrade');
+        upgradeNeedTier = acheck.need;
+        renderUpgradeSheet();
         toast(acheck.why + ' ' + limitToast(acheck.need));
         return;
       }
@@ -3250,7 +3352,9 @@ function wireButtons() {
   $('addAnimalBtn').addEventListener('click', function () {
     if (!canAddAnything()) {
       openSheet('sheet-upgrade');
-      toast(limitToast());
+      upgradeNeedTier = nextTierUp();
+      renderUpgradeSheet();
+      toast(limitToast(upgradeNeedTier));
       return;
     }
     $('animalForm').reset();
@@ -3282,6 +3386,8 @@ function wireButtons() {
     var pcheck = canAddPond();
     if (!pcheck.ok) {
       openSheet('sheet-upgrade');
+      upgradeNeedTier = pcheck.need;
+      renderUpgradeSheet();
       toast(pcheck.why + ' ' + limitToast(pcheck.need));
       return;
     }
