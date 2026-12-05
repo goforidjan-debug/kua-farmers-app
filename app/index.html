@@ -298,6 +298,15 @@
           <p class="plan-desc" id="planDesc">Choose a plan to start your 7-day free trial.</p>
           <div class="plan-progress" id="planProgress" hidden><div class="plan-progress-fill" id="planProgressFill" style="width:0%"></div></div>
           <button class="btn btn-gold btn-block" id="upgradeBtn" type="button">Choose your plan</button>
+          <div class="redeem-block">
+            <p class="redeem-title">Redeem Code</p>
+            <p class="redeem-sub">To begin a 30-Day Free Trial</p>
+            <form id="testerCodeFormProfile" novalidate>
+              <input class="input" id="testerCodeInputProfile" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="8" placeholder="ABC-2345">
+              <p class="form-error" id="testerCodeErrorProfile" role="alert" hidden></p>
+              <button class="btn btn-gold" type="submit">Redeem</button>
+            </form>
+          </div>
           <p class="plan-note" id="planCancelNote" hidden>To cancel, open your PayPal account — Kua can't cancel a PayPal subscription for you. Your trial stays active until the 7 days end.</p>
           <a class="plan-link" id="cancelTrialLink" href="https://www.paypal.com/myaccount/autopay/" target="_blank" rel="noopener" hidden>Cancel trial in PayPal</a>
           <a class="plan-link" id="manageSubLink" href="https://www.paypal.com/myaccount/autopay/" target="_blank" rel="noopener" hidden>Manage subscription in PayPal</a>
@@ -667,6 +676,15 @@
   </div>
     </div>
   </div>
+  </div>
+  <div class="redeem-block">
+    <p class="redeem-title">Redeem Code</p>
+    <p class="redeem-sub">To begin a 30-Day Free Trial</p>
+    <form id="testerCodeForm" novalidate>
+      <input class="input" id="testerCodeInput" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="8" placeholder="ABC-2345">
+      <p class="form-error" id="testerCodeError" role="alert" hidden></p>
+      <button class="btn btn-gold" type="submit">Redeem</button>
+    </form>
   </div>
   <p class="sheet-text" id="upgradeCurrentLine">Choose a plan to start your 7-day free trial.</p>
   <div class="btn-row"><button class="btn btn-ghost" type="button" data-close>Not now</button></div>
