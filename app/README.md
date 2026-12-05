@@ -44,7 +44,7 @@ kua-farmers-app/
 - Money: cash book (sales + expenses), quick sale (updates cash book and
   stock together), invoice/receipt generator with the farm logo — share,
   download (.html), print, mark paid / unpaid.
-- Free plan: 15 animals, then the upgrade screen ($2.99/month unlimited).
+- No free plan — the 7-day free trial is the only free offer. After sign-up the farmer chooses a paid tier (Small $0.99, Farm $2.99, Commercial $19.99 / month) and approves it in PayPal; the trial starts on approval and PayPal charges the monthly price after 7 days unless cancelled in PayPal.
   Upgrade connected to PayPal Subscriptions (plan P-2Y923127109934506NMIVIOQ)
   — the PayPal button loads when the upgrade sheet opens; on approval the
   plan flips to Pro on the device.

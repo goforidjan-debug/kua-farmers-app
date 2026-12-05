@@ -4,8 +4,6 @@
 'use strict';
 
 var STORE_KEY = 'kua-farmers-app-v1';
-var FREE_ANIMAL_LIMIT = 15;
-var FREE_POND_LIMIT = 1;
 var SMALL_PRICE = '$0.99 / month';
 var SMALL_PRICE_YEARLY = '$9.90 / year';
 var FARM_PRICE = '$2.99 / month';
@@ -32,6 +30,17 @@ var PAYPAL_PLAN_ID_COMMERCIAL = 'P-23V3114632599344NNMJNWFI';
 var PAYPAL_PLAN_ID_COMMERCIAL_YEARLY = 'P-70B12942L1433283NNMJNW5Q';
 var PAYPAL_BUTTON_ID_COMMERCIAL = 'paypal-button-container-commercial';
 var PAYPAL_BUTTON_ID_COMMERCIAL_YEARLY = 'paypal-button-container-commercial-yearly';
+/* PayPal trial plans — monthly plans with a 7-day $0 trial built
+   in, then the monthly price. Created Dec 5, 2026 in PayPal (same
+   Business account, product "Kua Farmers App", USD, no setup fee,
+   Status On). The trial flow below uses these; the no-trial monthly
+   plan IDs above stay as the pay-now plans. */
+var TRIAL_PLAN_ID_SMALL_MONTHLY = 'P-8BM54208W9450614NNMJ2K7I';
+var TRIAL_PLAN_ID_FARM_MONTHLY = 'P-39K60156N0650311NNMJ2LQQ';
+var TRIAL_PLAN_ID_COMMERCIAL_MONTHLY = 'P-0LR60270D21853746NMJ2MCI';
+var TRIAL_PLAN_BUTTON_ID_SMALL = 'paypal-button-container-trial-small';
+var TRIAL_PLAN_BUTTON_ID_FARM = 'paypal-button-container-trial-farm';
+var TRIAL_PLAN_BUTTON_ID_COMMERCIAL = 'paypal-button-container-trial-commercial';
 
 /* ---- countries: alphabetical, no country first. Choosing sets currency.
    lat/lon are the capital cities, for the MET Norway live weather. ---- */
@@ -636,8 +645,10 @@ function blankState() {
     reminders: [],
     plan: 'free',
     subscriptionId: '',
+    subscriptionEnded: false,
     trialEndsAt: null,
     trialUsed: false,
+    trialEndPrompted: false,
     upgradeNotified: false,
     invoiceSeq: 0
   };
@@ -680,14 +691,13 @@ function save() {
   }
 }
 
-/* ---- Tiers: Free, Small, Farm, Commercial.
-   A farm pays the HIGHEST step it reaches — the price follows the
-   animal AND the size AND the acres, so a cattle farmer never pays
-   the same as a rabbit farmer, a 5,000-bird poultry farm never
-   pays the same as a 50-bird one, and a 25-acre crop farm never
-   pays the same as a 2-acre one.
-   - Free: 15 individual animals + 1 poultry flock (any size) +
-     1 pond. NO crop plots — crops start on Small.
+/* ---- Tiers: Small, Farm, Commercial. There is NO free plan —
+   the 7-day free trial is the only free offer. A farm pays the
+   HIGHEST step it reaches — the price follows the animal AND the
+   size AND the acres, so a cattle farmer never pays the same as a
+   rabbit farmer, a 5,000-bird poultry farm never pays the same as
+   a 50-bird one, and a 25-acre crop farm never pays the same as a
+   2-acre one.
    - Small ($0.99/mo): rabbits and poultry only, up to 50 birds and
      rabbits together, 1 pond, and up to 5 acres of crops.
    - Farm ($2.99/mo): goats, sheep and pigs up to 99; rabbits and
@@ -700,14 +710,20 @@ function save() {
    as "Poultry") are kept in flocks: one record covers the whole
    flock, and the flock counts toward the plan by the number of
    birds. Every other species counts one record per animal.
-   A 1-month free trial gives full access for 30 days, like
-   Commercial, whatever the paid plan is. Every gate goes through
+   The trial: after sign-up the farmer CHOOSES a paid tier first,
+   then approves it in PayPal — PayPal verifies the payment method
+   and the 7-day free trial begins, with full access like
+   Commercial, whatever tier was chosen. Every gate goes through
    canAddAnimals() / canAddPond() / canAddPlot(), so a trial
    unlocks adding exactly like a paid subscription does, and only
-   while it lasts. When a trial ends, the farmer falls back to
-   their paid plan's limits — animals and plots already added stay,
-   the gate just blocks adding more. Nothing is ever deleted. The
-   trial needs no network or payment. */
+   while it lasts. After the trial PayPal charges the monthly price
+   automatically unless the farmer cancels in PayPal — the app does
+   nothing. If the subscription ends (cancelled, or payment failed)
+   the farmer falls to the expired state: their records stay
+   visible, read-only, the gates just block adding more, and nothing
+   is ever deleted. A farmer with no subscription and no active
+   trial — never chose a plan, or trial ended without one — is in
+   the same expired state and must choose a plan to add anything. */
 var POULTRY_SPECIES = ['Chicken', 'Turkey', 'Duck', 'Pigeon'];
 function isPoultry(species) {
   return species === 'Poultry' || POULTRY_SPECIES.indexOf(species) !== -1;
@@ -781,15 +797,12 @@ var TIER_RANK = { free: 0, small: 1, farm: 2, commercial: 3 };
 function tierRank(tier) { return TIER_RANK[tier] || 0; }
 /* Which paid tier a farm with these counts REQUIRES. The farm pays
    the HIGHER of its animal/pond tier and its acres tier — a mixed
-   farm is priced by whichever side is bigger. A farm that fits the
-   Free allowance (15 individuals, 1 flock, 1 pond, NO crop plots)
-   needs no paid tier at all — it has not outgrown Free, so nothing
-   is recommended. Otherwise the lowest paid tier whose scope
-   contains the farm: Small for rabbits/poultry past Free and for
-   the first acres (crops start on Small); Farm for goats, sheep,
-   pigs, cattle, bigger flocks, extra ponds and up to 20 acres;
-   Commercial for genuinely commercial size, including over 20
-   acres. */
+   farm is priced by whichever side is bigger. There is no free
+   plan: the lowest tier any farm needs is Small. Small for rabbits
+   and poultry and for the first acres (crops start on Small); Farm
+   for goats, sheep, pigs, cattle, bigger flocks, extra ponds and
+   up to 20 acres; Commercial for genuinely commercial size,
+   including over 20 acres. */
 function requiredTierFor(c) {
   var small = c.birds + c.rabbits;
   var a = c.acres || 0;
@@ -797,20 +810,11 @@ function requiredTierFor(c) {
      rabbits, 10+ cattle, 100+ goats/sheep/pigs, 5+ ponds, over 20
      acres. */
   if (small >= 500 || c.cattle >= 10 || c.medium >= 100 || c.ponds >= 5 || a > 20) return 'commercial';
-  /* A farm inside the Free allowance needs no paid tier: 15
-     individuals of any kind, 1 poultry flock of any size, 1 pond,
-     NO crop plots. (Before this fix, any goat, sheep or pig forced
-     Farm here — even a single animal inside the Free allowance —
-     so the upgrade sheet wrongly told Free farmers with a goat
-     that they had outgrown Free, and the limit check shut their
-     tabs.) */
-  if (c.individuals <= FREE_ANIMAL_LIMIT && c.flocks <= 1 && c.ponds <= 1 && c.plots === 0 && a === 0) return 'free';
-  var animalTier = 'free';
+  /* No free plan: every farm needs at least Small. */
+  var animalTier = 'small';
   if (c.cattle >= 1 || c.medium >= 1 || c.ponds >= 2 || small >= 51) animalTier = 'farm';
-  else if (c.flocks > 1 || c.individuals > FREE_ANIMAL_LIMIT || c.plots > 0) animalTier = 'small';
-  var acresTier = 'free';
+  var acresTier = 'small';
   if (a > 5) acresTier = 'farm';
-  else if (a > 0) acresTier = 'small';
   return tierRank(animalTier) >= tierRank(acresTier) ? animalTier : acresTier;
 }
 function requiredTier() {
@@ -819,9 +823,7 @@ function requiredTier() {
 /* Which tier the farm would require if this add went ahead. Every
    count the add changes must move together — the group (medium,
    cattle, rabbits, birds) AND the totals (individuals, flocks) —
-   or the Free-fit check reads stale totals. (Before this fix the
-   group moved but the totals did not, so a 16th goat still looked
-   like 15 individuals and "fit" Free.) */
+   or the required-tier check reads stale totals. */
 function neededTierForAdd(species, n) {
   var c = farmCounts();
   var g = speciesGroup(species);
@@ -834,15 +836,68 @@ function neededTierForAdd(species, n) {
 function trialActive() {
   return !!state.trialEndsAt && Date.now() < state.trialEndsAt;
 }
-function isPro() {
-  return state.plan !== 'free' || trialActive();
+/* Has this farmer's trial run out? True once the trial end has
+   passed — whether or not they went on to subscribe. */
+function trialExpired() {
+  return !!state.trialUsed && !!state.trialEndsAt && Date.now() >= state.trialEndsAt;
+}
+/* Does this farmer have a live paid subscription? A plan set by a
+   PayPal approval, and not marked as ended by the farmer. */
+function subscriptionActive() {
+  return state.plan !== 'free' && !state.subscriptionEnded;
+}
+/* Can this farmer add or record anything right now? Yes during the
+   trial, and yes on a live paid plan. No for everyone else — no
+   plan chosen yet, trial ended without a subscription, or the
+   subscription ended. Those farmers can still see all their
+   records; they just cannot add anything until they choose a plan. */
+function hasAccess() {
+  return trialActive() || subscriptionActive();
+}
+/* Why adding is blocked, in the farmer's own situation — so every
+   refused add explains itself plainly. */
+function noAccessWhy() {
+  if (state.subscriptionEnded) return 'Your subscription has ended — resubscribe to keep adding. Your records are still here.';
+  if (trialExpired()) return 'Your free trial has ended — choose a plan to keep adding. Your records are still here.';
+  return 'Choose a plan to start your 7-day free trial — full access for 7 days, then the monthly price.';
+}
+/* Monthly price of a tier, for trial and reminder copy. */
+function tierMonthlyPrice(tier) {
+  if (tier === 'commercial') return '$19.99';
+  if (tier === 'farm') return '$2.99';
+  if (tier === 'small') return '$0.99';
+  return '';
+}
+/* The date the trial ends (and the first charge lands), in plain
+   words — e.g. "12 Dec 2026". */
+function trialChargeDate() {
+  if (!state.trialEndsAt) return '';
+  var d = new Date(state.trialEndsAt);
+  var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return d.getDate() + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
+}
+/* Block creating anything new without access — opens the plans
+   sheet instead and explains why. Returns true when the caller
+   must stop. Used by every form and button that records something
+   new (sales, expenses, invoices, debtor payments, stock, reminders,
+   health and weight records). Viewing and editing what is already
+   there is never blocked. */
+function blockIfNoAccess() {
+  if (hasAccess()) return false;
+  closeSheets();
+  openPlansSheet();
+  toast(noAccessWhy());
+  return true;
 }
 /* Can this farm add n more of this species (n = birds for a poultry
    flock, records for every other species)? Returns { ok, need, why }.
-   Trial and Commercial can always add. Exceeding a limit adds 0 and
-   the upgrade sheet opens instead — the caller must not create. */
+   Trial and Commercial can always add. A farmer with no access —
+   no plan and no active trial — cannot add anything. Exceeding a
+   limit adds 0 and the upgrade sheet opens instead — the caller
+   must not create. */
 function canAddAnimals(species, n) {
   if (trialActive() || state.plan === 'commercial') return { ok: true };
+  if (!hasAccess()) return { ok: false, need: 'small', why: noAccessWhy() };
   n = Math.max(1, Math.floor(Number(n) || 1));
   var c = farmCounts();
   var g = speciesGroup(species);
@@ -865,56 +920,51 @@ function canAddAnimals(species, n) {
     if (c.medium + n > 99) return { ok: false, need: 'commercial', why: 'Farm covers up to 99 goats, sheep and pigs. Commercial is unlimited.' };
     return { ok: true };
   }
-  /* Free: 15 individual animals, plus 1 poultry flock of any size. */
-  if (g === 'poultry') {
-    if (c.flocks >= 1) return { ok: false, need: 'small', why: 'Free includes 1 poultry flock. Small covers up to 50 birds.' };
-    return { ok: true };
-  }
-  if (c.individuals + n > FREE_ANIMAL_LIMIT) return { ok: false, need: neededTierForAdd(species, n), why: 'Free holds up to 15 animals. Your farm needs a paid plan.' };
-  return { ok: true };
+  return { ok: false, need: 'small', why: noAccessWhy() };
 }
 /* Can this farm add anything at all right now (any species)? Used
    before opening the add form, so a farmer at their limit goes
    straight to the upgrade sheet instead of a form they cannot use. */
 function canAddAnything() {
   if (trialActive() || state.plan === 'commercial') return true;
+  if (!hasAccess()) return false;
   var c = farmCounts();
   if (state.plan === 'small') return c.birds + c.rabbits < 50;
   if (state.plan === 'farm') return c.medium < 99 || c.birds + c.rabbits < 499 || c.cattle < 9;
-  return c.individuals < FREE_ANIMAL_LIMIT || c.flocks < 1;
+  return false;
 }
-/* Can this farm add one more pond? Free and Small hold 1 pond;
+/* Can this farm add one more pond? Small holds 1 pond;
    Farm holds up to 4; Commercial is unlimited. */
 function canAddPond() {
   if (trialActive() || state.plan === 'commercial') return { ok: true };
+  if (!hasAccess()) return { ok: false, need: 'small', why: noAccessWhy() };
   var n = state.ponds.length;
   if (state.plan === 'farm') {
     if (n >= 4) return { ok: false, need: 'commercial', why: 'Farm holds up to 4 ponds. Commercial holds unlimited ponds.' };
     return { ok: true };
   }
-  if (n >= 1) return { ok: false, need: 'farm', why: 'Free and Small hold 1 pond. Farm holds up to 4 ponds.' };
+  if (n >= 1) return { ok: false, need: 'farm', why: 'Small holds 1 pond. Farm holds up to 4 ponds.' };
   return { ok: true };
 }
-/* Can this farm add a plot of `acres` acres? Free holds NO crop
-   plots at all — crops start on Small. Small holds up to 5 acres
-   in total, Farm up to 20, Commercial is unlimited. Trial unlocks
-   like a paid subscription. Exceeding a limit adds 0 and the
-   upgrade sheet opens instead — the caller must not create. */
+/* Can this farm add a plot of `acres` acres? Small holds up to 5
+   acres in total, Farm up to 20, Commercial is unlimited. Trial
+   unlocks like a paid subscription. Exceeding a limit adds 0 and
+   the upgrade sheet opens instead — the caller must not create. */
 function canAddPlot(acres) {
   if (trialActive() || state.plan === 'commercial') return { ok: true };
+  if (!hasAccess()) return { ok: false, need: 'small', why: noAccessWhy() };
   acres = Math.max(0, Number(acres) || 0);
-  if (state.plan === 'free') return { ok: false, need: 'small', why: 'Free has no crop plots. Small covers up to 5 acres of crops.' };
   var limit = state.plan === 'small' ? 5 : 20;
   if (totalAcres() + acres > limit) return { ok: false, need: state.plan === 'small' ? 'farm' : 'commercial', why: state.plan === 'small' ? 'Small covers up to 5 acres of crops. Farm covers up to 20 acres.' : 'Farm covers up to 20 acres of crops. Commercial is unlimited.' };
   return { ok: true };
 }
-/* Can this farm add ANY crop plot at all? Free holds no plots;
-   Small holds up to 5 acres in total, Farm up to 20 — so the plot
-   button is off once the farm's total acres reach the cap. A plot
-   must fit within the remaining acres. */
+/* Can this farm add ANY crop plot at all? Small holds up to 5 acres
+   in total, Farm up to 20 — so the plot button is off once the farm's
+   total acres reach the cap. A plot must fit within the remaining
+   acres. */
 function canAddAnyPlot() {
   if (trialActive() || state.plan === 'commercial') return true;
-  if (state.plan === 'free') return false;
+  if (!hasAccess()) return false;
   return totalAcres() < (state.plan === 'small' ? 5 : 20);
 }
 /* The next tier above the farmer's current plan — the lowest tier
@@ -926,17 +976,26 @@ function nextTierUp() {
   if (state.plan === 'small') return 'farm';
   return 'commercial';
 }
-/* Is this farm at (or over) its plan limit? True when the farm
-   already needs a higher tier than it is on, or when nothing more
-   can be added under the plan at all — every capped add is full.
-   Trial and Commercial are never over the limit. While true, the
-   add buttons, the Sell / Invoice / reminder shortcuts, and the
-   My Farm, Stock and Money tabs are all off — the farmer can still
-   see Home and Profile and open the upgrade sheet, and nothing is
-   deleted: the records are all still on the phone and come back
-   the moment the farmer upgrades or starts a trial. */
+/* Is this farm at (or over) its plan limit? Only for farmers ON a
+   paid plan: true when the farm already needs a higher tier than it
+   is on, or when nothing more can be added under the plan at all —
+   every capped add is full. While true, the add buttons, the Sell /
+   Invoice / reminder shortcuts, and the My Farm, Stock and Money
+   tabs are all off — the farmer can still see Home and Profile and
+   open the plans sheet, and nothing is deleted: the records are all
+   still on the phone and come back the moment the farmer upgrades.
+   A farmer with NO plan (no trial, trial ended, subscription
+   ended) is NOT over a limit — their tabs stay open so their
+   records stay visible, read-only, and the gates alone block
+   adding. Trial and Commercial are never over the limit. */
 function isOverPlanLimit() {
   if (trialActive() || state.plan === 'commercial') return false;
+  if (state.plan === 'free') return false;
+  /* No access at all (trial ended, or subscription ended) is NOT
+     "over the limit": those farmers keep Records / Stock / Money
+     open, read-only. Only a paid farm that has outgrown its tier
+     shuts its tabs. */
+  if (!hasAccess()) return false;
   if (tierRank(requiredTier()) > tierRank(state.plan)) return true;
   return !canAddAnything() && !canAddPond().ok && !canAddAnyPlot();
 }
@@ -950,13 +1009,13 @@ function tierName() {
   if (state.plan === 'commercial') return 'Commercial';
   if (state.plan === 'farm') return 'Farm';
   if (state.plan === 'small') return 'Small';
-  return 'Free';
+  return 'No plan';
 }
 function tierLabel(tier) {
   if (tier === 'commercial') return 'Commercial ($19.99 / month)';
   if (tier === 'farm') return 'Farm ($2.99 / month)';
   if (tier === 'small') return 'Small ($0.99 / month)';
-  return 'Free ($0)';
+  return 'Small ($0.99 / month)';
 }
 /* Message shown when the farmer hits a plan limit. Names the tier
    their farm actually needs. */
@@ -1194,6 +1253,7 @@ function openSheet(id) {
 }
 function closeSheets() {
   upgradeNeedTier = null;
+  upgradeShowTrialEnded = false;
   if (openSheetId) {
     /* Closing a detail sheet leaves that detail — forget it, so a
        refresh does not reopen a record the farmer already closed. */
@@ -1356,6 +1416,10 @@ function initOnboarding() {
     state.onboarded = true;
     save();
     enterApp();
+    /* Plan first: a new farmer chooses a tier before anything else —
+       the 7-day free trial starts once PayPal approves the chosen
+       plan. There is no free plan to sit on. */
+    openPlansSheet();
     maybeOpenUpgradeFromHash();
     var firstName = name.split(' ')[0];
     toast('Welcome, ' + firstName + '! Your farm is ready.');
@@ -1471,7 +1535,7 @@ function restoreView(saved) {
    unless they are already on Commercial, the top tier. */
 function maybeOpenUpgradeFromHash() {
   if (window.location.hash === '#upgrade' && state.onboarded && state.plan !== 'commercial') {
-    openSheet('sheet-upgrade');
+    openPlansSheet();
   }
 }
 
@@ -1649,16 +1713,15 @@ function showMoreHtml(key, total) {
 /* ---- records ---- */
 function renderRecords() {
   $('scanQrBtn').hidden = (currentRec !== 'animals');
-  var c = farmCounts();
-  var note = trialActive() && state.plan === 'free'
-    ? 'Free trial — ' + trialLabel() + ' left, with unlimited animals.'
+  var note = trialActive()
+    ? 'Free trial — ' + trialLabel() + ' left. Full access.'
     : (state.plan === 'commercial'
       ? 'Commercial plan — unlimited animals, ponds and acres.'
       : (state.plan === 'farm'
         ? 'Farm plan — ' + farmSummary() + '.'
         : (state.plan === 'small'
           ? 'Small plan — ' + farmSummary() + '.'
-          : c.individuals + ' of ' + FREE_ANIMAL_LIMIT + ' animals' + (c.flocks ? ' · ' + c.flocks + (c.flocks === 1 ? ' flock' : ' flocks') : '') + ' · ' + c.ponds + (c.ponds === 1 ? ' pond' : ' ponds') + ' on the Free plan.')));
+          : noAccessWhy())));
   $('animalPlanNote').textContent = note;
   var animalRows = state.animals.map(function (a) {
     var vcount = (a.vaccinations || []).length;
@@ -2097,44 +2160,83 @@ function renderProfile() {
   $('profileTypes').textContent = typesDisplay();
   $('settingsCountrySub').textContent = country().name + ' · ' + country().currency + ' (' + country().symbol.trim() + ')';
   $('settingsTypesSub').textContent = typesDisplay();
-  if (state.plan === 'commercial') {
+  /* Plan card states: trial / paid tier / expired / no plan yet.
+     There is no free plan, and the progress bar belonged to it, so
+     it is always hidden now. A trial started before the plan-first
+     change (no PayPal subscription behind it) shows no tier and no
+     charge — just the days left. */
+  $('planProgress').style.display = 'none';
+  $('planCancelNote').hidden = true;
+  $('cancelTrialLink').hidden = true;
+  $('manageSubLink').hidden = true;
+  $('reportCancelledBtn').hidden = true;
+  if (trialActive()) {
+    if (state.plan === 'free') {
+      $('planName').textContent = 'Free trial';
+      $('planDesc').textContent = 'Free trial — ' + trialLabel() + ' left. Full access until ' + trialChargeDate() + ' — choose a plan to keep going.';
+    } else {
+      $('planName').textContent = 'Free trial · ' + tierName() + ' plan';
+      $('planDesc').textContent = 'Free trial — ' + trialLabel() + ' left, then ' + tierMonthlyPrice(state.plan) + ' / month. Full access until ' + trialChargeDate() + '.';
+    }
+    $('upgradeBtn').style.display = '';
+    $('upgradeBtn').textContent = 'See plans';
+    if (state.subscriptionId) {
+      $('planCancelNote').hidden = false;
+      $('cancelTrialLink').hidden = false;
+    }
+  } else if (state.subscriptionEnded) {
+    /* A farmer who cancelled keeps their old tier in state.plan,
+       so this must come BEFORE the paid-tier branches below —
+       otherwise they would still see e.g. "Farm plan". */
+    $('planName').textContent = 'Subscription ended';
+    $('planDesc').textContent = 'Your records are still here — resubscribe to keep adding.';
+    $('upgradeBtn').style.display = '';
+    $('upgradeBtn').textContent = 'Choose a plan';
+  } else if (state.plan === 'commercial') {
     $('planName').textContent = 'Commercial plan';
     $('planDesc').textContent = farmSummary() + ' — unlimited animals, ponds and acres.';
-    $('planProgress').style.display = 'none';
     $('upgradeBtn').style.display = 'none';
+    $('manageSubLink').hidden = false;
+    $('reportCancelledBtn').hidden = false;
   } else if (state.plan === 'farm') {
     $('planName').textContent = 'Farm plan';
     $('planDesc').textContent = farmSummary() + '.';
-    $('planProgress').style.display = 'none';
     $('upgradeBtn').style.display = '';
     $('upgradeBtn').textContent = 'Upgrade to Commercial — $19.99 / month';
+    $('manageSubLink').hidden = false;
+    $('reportCancelledBtn').hidden = false;
   } else if (state.plan === 'small') {
     $('planName').textContent = 'Small plan';
     $('planDesc').textContent = farmSummary() + '.';
-    $('planProgress').style.display = 'none';
     $('upgradeBtn').style.display = '';
     $('upgradeBtn').textContent = 'Upgrade to Farm — $2.99 / month';
-  } else if (trialActive()) {
-    $('planName').textContent = 'Free trial';
-    $('planDesc').textContent = 'Free trial — ' + trialLabel() + ' left, with unlimited animals, ponds and acres.';
-    $('planProgress').style.display = 'none';
+    $('manageSubLink').hidden = false;
+    $('reportCancelledBtn').hidden = false;
+  } else if (trialExpired()) {
+    $('planName').textContent = 'Free trial ended';
+    $('planDesc').textContent = 'Your records are still here — choose a plan to keep adding.';
     $('upgradeBtn').style.display = '';
-    $('upgradeBtn').textContent = 'See plans — from $0.99 / month';
+    $('upgradeBtn').textContent = 'Choose a plan';
   } else {
-    $('planName').textContent = 'Free plan';
-    $('planDesc').textContent = farmCounts().individuals + ' of ' + FREE_ANIMAL_LIMIT + ' animals · ' + farmCounts().ponds + ' of ' + FREE_POND_LIMIT + ' pond on the free plan.';
-    $('planProgress').style.display = '';
-    $('planProgressFill').style.width = Math.min(100, (farmCounts().individuals / FREE_ANIMAL_LIMIT) * 100) + '%';
+    $('planName').textContent = 'No plan yet';
+    $('planDesc').textContent = 'Choose a plan to start your 7-day free trial — full access for 7 days.';
     $('upgradeBtn').style.display = '';
-    $('upgradeBtn').textContent = 'See plans — from $0.99 / month';
+    $('upgradeBtn').textContent = 'Choose your plan';
   }
 }
 
 /* ---- PayPal Subscriptions: Kua Farmers App plans.
-   The SDK loads only when the upgrade sheet opens, so the app stays
-   fully offline until the farmer chooses to pay. On approval the plan
-   flips on this device — Small, Farm or Commercial — and the new
-   limits apply at once. */
+   The SDK loads only when the plans sheet opens, so the app stays
+   fully offline until the farmer chooses to pay. Two kinds of
+   button live here: pay-now buttons for the monthly/yearly plans,
+   and trial buttons for the monthly trial plans. On a pay-now
+   approval the plan flips on this device — Small, Farm or
+   Commercial — and the new limits apply at once. On a trial
+   approval the farmer's chosen tier is recorded AND the 7-day
+   trial starts (trialEndsAt = approval + 7 days); PayPal charges
+   the monthly price automatically when the trial ends, unless the
+   farmer cancels in PayPal. The app never charges anyone and
+   cannot cancel a PayPal subscription — that is done in PayPal. */
 var paypalSdkPromise = null;
 function loadPayPalSdk() {
   if (window.paypal) return Promise.resolve(true);
@@ -2151,7 +2253,10 @@ function loadPayPalSdk() {
   return paypalSdkPromise;
 }
 var paypalRendered = {};
-function mountPayPalButton(planId, boxId, plan) {
+/* startTrial: true mounts a TRIAL button — on approval the chosen
+   tier is recorded and the 7-day trial starts. False mounts an
+   ordinary pay-now button. */
+function mountPayPalButton(planId, boxId, plan, startTrial) {
   if (paypalRendered[boxId]) return;
   paypalRendered[boxId] = true; /* mark mounting synchronously — the SDK
     resolves asynchronously, so two rapid calls would otherwise both
@@ -2166,6 +2271,9 @@ function mountPayPalButton(planId, boxId, plan) {
     map[PAYPAL_BUTTON_ID_SMALL_YEARLY] = 'paypalFallbackSmallYearly';
     map[PAYPAL_BUTTON_ID_COMMERCIAL] = 'paypalFallbackCommercial';
     map[PAYPAL_BUTTON_ID_COMMERCIAL_YEARLY] = 'paypalFallbackCommercialYearly';
+    map[TRIAL_PLAN_BUTTON_ID_SMALL] = 'paypalFallbackTrialSmall';
+    map[TRIAL_PLAN_BUTTON_ID_FARM] = 'paypalFallbackTrialFarm';
+    map[TRIAL_PLAN_BUTTON_ID_COMMERCIAL] = 'paypalFallbackTrialCommercial';
     var id = map[boxId];
     return id ? $(id) : null;
   };
@@ -2182,6 +2290,16 @@ function mountPayPalButton(planId, boxId, plan) {
         return actions.subscription.create({ plan_id: planId });
       },
       onApprove: function (data) {
+        if (startTrial) {
+          state.plan = plan || 'farm';
+          state.subscriptionId = data.subscriptionID || '';
+          state.trialEndsAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
+          state.trialUsed = true;
+          state.subscriptionEnded = false;
+          save(); render(); closeSheets();
+          toast('Your 7-day free trial has started — full access until ' + trialChargeDate() + '. After that you\'ll be charged ' + tierMonthlyPrice(state.plan) + ' / month unless you cancel in PayPal.');
+          return;
+        }
         state.plan = plan || 'farm';
         state.subscriptionId = data.subscriptionID || '';
         save(); render(); closeSheets();
@@ -2200,13 +2318,29 @@ function mountPayPalButton(planId, boxId, plan) {
     }).render('#' + boxId);
   });
 }
+/* Trial buttons: one per tier, mounted only in the plan-choice
+   flow (right after sign-up, or a farmer with no plan who has never
+   trialled). They use the TRIAL_PLAN_ID_* constants at the top of
+   this file — the real PayPal trial plan IDs, created Dec 5, 2026. */
+function renderTrialButtonSmall() {
+  if (!TRIAL_PLAN_ID_SMALL_MONTHLY) return;
+  mountPayPalButton(TRIAL_PLAN_ID_SMALL_MONTHLY, TRIAL_PLAN_BUTTON_ID_SMALL, 'small', true);
+}
+function renderTrialButtonFarm() {
+  if (!TRIAL_PLAN_ID_FARM_MONTHLY) return;
+  mountPayPalButton(TRIAL_PLAN_ID_FARM_MONTHLY, TRIAL_PLAN_BUTTON_ID_FARM, 'farm', true);
+}
+function renderTrialButtonCommercial() {
+  if (!TRIAL_PLAN_ID_COMMERCIAL_MONTHLY) return;
+  mountPayPalButton(TRIAL_PLAN_ID_COMMERCIAL_MONTHLY, TRIAL_PLAN_BUTTON_ID_COMMERCIAL, 'commercial', true);
+}
 /* Each paid tier has a monthly and a yearly PayPal button. A button
    renders only once its plan ID is set — until then the tier shows
    its price with a "coming soon" line and no dead button. A farmer
-   sees only the tiers above their own plan: Free sees Small, Farm
-   and Commercial; Small sees Farm and Commercial; Farm sees only
-   Commercial; Commercial sees no buy area at all. A farmer on a free
-   trial can still subscribe before the trial ends. */
+   sees only the tiers above their own plan: no plan sees Small,
+   Farm and Commercial; Small sees Farm and Commercial; Farm sees
+   only Commercial; Commercial sees no buy area at all. A farmer on
+   a free trial can still subscribe before the trial ends. */
 function renderPayPalButtonSmall() {
   if (!PAYPAL_PLAN_ID_SMALL || state.plan !== 'free') return;
   mountPayPalButton(PAYPAL_PLAN_ID_SMALL, PAYPAL_BUTTON_ID_SMALL, 'small');
@@ -2216,8 +2350,8 @@ function renderPayPalButtonSmallYearly() {
   mountPayPalButton(PAYPAL_PLAN_ID_SMALL_YEARLY, PAYPAL_BUTTON_ID_SMALL_YEARLY, 'small');
 }
 /* Farm monthly $2.99 / month — the original button, unchanged
-   behaviour. Shown to Free and Small farmers; a farmer on a free
-   trial can still subscribe before the trial ends. */
+   behaviour. Shown to farmers with no plan and to Small farmers; a
+   farmer on a free trial can still subscribe before the trial ends. */
 function renderPayPalButton() {
   if (tierRank(state.plan) >= 2) return;
   mountPayPalButton(PAYPAL_PLAN_ID, PAYPAL_BUTTON_ID, 'farm');
@@ -2241,14 +2375,28 @@ function renderPayPalButtonCommercialYearly() {
   mountPayPalButton(PAYPAL_PLAN_ID_COMMERCIAL_YEARLY, PAYPAL_BUTTON_ID_COMMERCIAL_YEARLY, 'commercial');
 }
 
-/* ---- upgrade sheet: all four tiers, with the farmer's current tier
-   marked and the tier their farm actually needs tagged
-   "Recommended" when it is above their plan. Each paid tier shows
-   its own Monthly / Yearly choice (a choice only appears once its
-   plan ID is set; until then a "coming soon" line). The trial button
-   shows only before the trial has ever been used — after that, never
-   again, even once it expires. */
+/* ---- plans sheet: the three paid tiers, with the farmer's current
+   tier marked and the tier their farm actually needs tagged
+   "Recommended" when it is above their plan. Two modes:
+   - 'trial-choice': the farmer has no plan and has never trialled
+     (right after sign-up, or later from the plan card). Each tier
+     shows only its monthly TRIAL button — 7 days free, then the
+     monthly price. No yearly choice, no pay-now buttons.
+   - 'upgrade': everyone else. Each paid tier shows its own Monthly
+     / Yearly choice (a choice only appears once its plan ID is
+     set; until then a "coming soon" line) with the pay-now buttons.
+   There is no free tier row: the trial is the only free offer. */
 var upgradeBilling = { small: 'monthly', farm: 'monthly', commercial: 'monthly' };
+/* Which mode the sheet is in. Set by openPlansSheet() before the
+   sheet opens; every opener goes through there. */
+var upgradeSheetMode = 'upgrade';
+/* Open the plans sheet in the right mode for this farmer:
+   trial-choice when they have no plan and have never trialled,
+   upgrade otherwise. */
+function openPlansSheet() {
+  upgradeSheetMode = (state.plan === 'free' && !state.trialUsed) ? 'trial-choice' : 'upgrade';
+  openSheet('sheet-upgrade');
+}
 /* Accordion: which tier's drop-down is open in the upgrade sheet.
    null means "use the default" — the farmer's current plan, or the
    tier their farm needs when they have outgrown their plan. '' (empty)
@@ -2264,9 +2412,14 @@ function setUpgradeOpenTier(tier) {
 function renderUpgradeSheet() {
   var req = upgradeNeedTier || requiredTier();
   var curRank = tierRank(state.plan);
+  var trialChoice = upgradeSheetMode === 'trial-choice';
+  /* Trial-choice intro (Godwin's exact words) and heading: shown
+     only in trial-choice mode, at the top of the plan-choice
+     screen, above the three monthly tiers. */
+  $('upgradeTitle').textContent = trialChoice ? '7-Day Free Trial' : 'Choose a plan';
+  $('upgradeTrialIntro').hidden = !trialChoice;
   /* Current-plan tags and recommended tags. */
-  [['free', 'tierFreeRow', 'tierFreeTag', null],
-   ['small', 'tierSmallRow', 'tierSmallTag', 'tierSmallRec'],
+  [['small', 'tierSmallRow', 'tierSmallTag', 'tierSmallRec'],
    ['farm', 'tierFarmRow', 'tierFarmTag', 'tierFarmRec'],
    ['commercial', 'tierCommercialRow', 'tierCommercialTag', 'tierCommercialRec']].forEach(function (row) {
     var tier = row[0];
@@ -2276,20 +2429,22 @@ function renderUpgradeSheet() {
   });
   /* Current-plan line, in plain words. */
   $('upgradeCurrentLine').textContent =
-    (tierRank(req) > curRank && !trialActive())
-      ? 'Your farm has outgrown the ' + tierName() + ' plan — ' + tierLabel(req) + ' fits your farm.'
-      : state.plan === 'commercial' ? 'You are on Commercial — unlimited animals, ponds and acres.'
-      : state.plan === 'farm' ? 'You are on Farm — goats, sheep, pigs, poultry and ponds, and up to 20 acres of crops.'
-      : state.plan === 'small' ? 'You are on Small — up to 50 birds and rabbits together, and up to 5 acres of crops.'
-      : trialActive() ? 'Your free trial gives you full access for ' + trialLabel() + '. Everything else stays the same — your records, stock and cash book are already yours.'
-      : 'Your free plan includes 15 animals, 1 poultry flock and 1 pond — but no crop plots. Crops start on Small. Everything else stays the same — your records, stock and cash book are already yours.';
+    trialChoice ? 'Choose your plan — your 7-day free trial starts once PayPal approves. After the trial you\'ll be charged the monthly price unless you cancel in PayPal.'
+    : trialActive() ? 'Your free trial gives you full access for ' + trialLabel() + (state.subscriptionId && state.plan !== 'free' ? '. After the trial you\'ll be charged ' + tierMonthlyPrice(state.plan) + ' / month on ' + trialChargeDate() + ' unless you cancel in PayPal.' : '. Everything else stays the same — your records, stock and cash book are already yours.')
+    : state.plan === 'commercial' ? 'You are on Commercial — unlimited animals, ponds and acres.'
+    : state.plan === 'farm' ? 'You are on Farm — goats, sheep, pigs, poultry and ponds, and up to 20 acres of crops.'
+    : state.plan === 'small' ? 'You are on Small — up to 50 birds and rabbits together, and up to 5 acres of crops.'
+    : upgradeShowTrialEnded ? 'Your free trial has ended. Choose a plan to keep going — your records are still here.'
+    : state.subscriptionEnded ? 'Your subscription has ended. Resubscribe to keep adding — your records are still here.'
+    : (tierRank(req) > curRank) ? 'Your farm needs a plan — ' + tierLabel(req) + ' fits your farm.'
+    : 'Choose a plan to start your 7-day free trial.';
   /* Accordion: one tier's drop-down open at a time. A fresh open
      starts on the farmer's current plan — or the tier their farm
-     needs, when they have outgrown their plan. */
-  var defOpen = (tierRank(req) > curRank && !trialActive()) ? req : state.plan;
+     needs, when they have outgrown their plan. A farmer with no
+     plan starts on the tier their farm needs. */
+  var defOpen = state.plan === 'free' ? req : ((tierRank(req) > curRank && !trialActive()) ? req : state.plan);
   if (upgradeOpenTier === null) upgradeOpenTier = defOpen;
-  [['free', 'tierFreeRow', 'tierHead-free', 'tierFreeBody'],
-   ['small', 'tierSmallRow', 'tierHead-small', 'tierSmallBody'],
+  [['small', 'tierSmallRow', 'tierHead-small', 'tierSmallBody'],
    ['farm', 'tierFarmRow', 'tierHead-farm', 'tierFarmBody'],
    ['commercial', 'tierCommercialRow', 'tierHead-commercial', 'tierCommercialBody']].forEach(function (row) {
     var open = upgradeOpenTier === row[0];
@@ -2297,27 +2452,41 @@ function renderUpgradeSheet() {
     $(row[2]).setAttribute('aria-expanded', open ? 'true' : 'false');
     $(row[3]).hidden = !open;
   });
-  /* Buy areas, one per paid tier, each with its own Monthly / Yearly
-     choice. A tier's buy area shows only to farmers below it — and
-     only mounts while its drop-down is open: a PayPal button rendered
-     into a hidden section comes out broken and never retries. */
-  [['small', 1, PAYPAL_PLAN_ID_SMALL, PAYPAL_PLAN_ID_SMALL_YEARLY, renderPayPalButtonSmall, renderPayPalButtonSmallYearly],
-   ['farm', 2, PAYPAL_PLAN_ID, PAYPAL_PLAN_ID_YEARLY, renderPayPalButton, renderPayPalButtonYearly],
-   ['commercial', 3, PAYPAL_PLAN_ID_COMMERCIAL, PAYPAL_PLAN_ID_COMMERCIAL_YEARLY, renderPayPalButtonCommercial, renderPayPalButtonCommercialYearly]].forEach(function (b) {
-    if (upgradeOpenTier === b[0]) renderTierBuy(b[0], tierRank(state.plan) < b[1], b[2], b[3], b[4], b[5]);
+  /* Buy areas, one per paid tier. In trial-choice mode each shows
+     only its trial button; in upgrade mode its Monthly / Yearly
+     choice with the pay-now buttons. A tier's buy area shows only
+     to farmers below it — and only mounts while its drop-down is
+     open: a PayPal button rendered into a hidden section comes out
+     broken and never retries. */
+  [['small', 1, PAYPAL_PLAN_ID_SMALL, PAYPAL_PLAN_ID_SMALL_YEARLY, renderPayPalButtonSmall, renderPayPalButtonSmallYearly, renderTrialButtonSmall],
+   ['farm', 2, PAYPAL_PLAN_ID, PAYPAL_PLAN_ID_YEARLY, renderPayPalButton, renderPayPalButtonYearly, renderTrialButtonFarm],
+   ['commercial', 3, PAYPAL_PLAN_ID_COMMERCIAL, PAYPAL_PLAN_ID_COMMERCIAL_YEARLY, renderPayPalButtonCommercial, renderPayPalButtonCommercialYearly, renderTrialButtonCommercial]].forEach(function (b) {
+    if (upgradeOpenTier === b[0]) renderTierBuy(b[0], tierRank(state.plan) < b[1], b[2], b[3], b[4], b[5], b[6]);
     else $('tierBuy-' + b[0]).hidden = true;
   });
-  $('trialBtn').hidden = !(state.plan === 'free' && !state.trialUsed);
-  $('trialCaption').hidden = $('trialBtn').hidden;
 }
-/* One tier's buy area: hides the whole area when the farmer is
-   already on or above the tier; hides the Monthly / Yearly choice
-   until at least one of its plan IDs is set; shows the chosen
-   billing's button (or its "coming soon" line) and mounts it. */
-function renderTierBuy(tier, show, monthlyId, yearlyId, renderMonthly, renderYearly) {
+/* One tier's buy area. In trial-choice mode it shows only the
+   trial button (7 days free, then the monthly price) — no Monthly /
+   Yearly choice, no pay-now buttons. In upgrade mode it hides the
+   whole area when the farmer is already on or above the tier; hides
+   the Monthly / Yearly choice until at least one of its plan IDs is
+   set; shows the chosen billing's button (or its "coming soon"
+   line) and mounts it. */
+function renderTierBuy(tier, show, monthlyId, yearlyId, renderMonthly, renderYearly, renderTrial) {
   var area = $('tierBuy-' + tier);
   area.hidden = !show;
   if (!show) return;
+  var trialArea = $('tierTrial-' + tier);
+  if (upgradeSheetMode === 'trial-choice') {
+    $('tierChoice-' + tier).hidden = true;
+    $('tierMonthly-' + tier).hidden = true;
+    $('tierYearly-' + tier).hidden = true;
+    $('tierComingSoon-' + tier).hidden = true;
+    trialArea.hidden = false;
+    if (renderTrial) renderTrial();
+    return;
+  }
+  trialArea.hidden = true;
   var billing = upgradeBilling[tier];
   var monthlyReady = !!monthlyId;
   var yearlyReady = !!yearlyId;
@@ -2338,13 +2507,26 @@ function setUpgradeBilling(tier, billing) {
   upgradeBilling[tier] = billing;
   renderUpgradeSheet();
 }
-/* 1-month free trial: full access for 30 days, no payment, fully offline. */
-function startFreeTrial() {
-  if (state.plan !== 'free' || state.trialUsed) return;
-  state.trialEndsAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
-  state.trialUsed = true;
-  save(); render(); closeSheets();
-  toast('Your free month has started — full access for 30 days.');
+/* When a free trial has ended, present the plans once, on the next
+   app open, so the farmer can choose a paid tier. Shown only once
+   per trial (a trial can only ever run once per phone). If the
+   farmer dismisses it without choosing, it never shows again; the
+   plan card and the upgrade button stay available. Nothing is ever
+   deleted when a trial ends. */
+var upgradeShowTrialEnded = false;
+function maybePromptTrialEnded() {
+  if (state.plan !== 'free' || !state.trialUsed || !state.trialEndsAt) return;
+  if (Date.now() < state.trialEndsAt || state.trialEndPrompted) return;
+  state.trialEndPrompted = true;
+  save();
+  openPlansSheet();
+  upgradeShowTrialEnded = true;
+  /* Open on the tier their farm needs — or Small, the first paid
+     tier — so the choice is in front of them. There is no free
+     tier to fall back to. */
+  var req = requiredTier();
+  upgradeOpenTier = req;
+  renderUpgradeSheet();
 }
 
 /* ---- detail sheets ---- */
@@ -2569,6 +2751,7 @@ function openAnimalDetail(id) {
     '<button class="btn btn-ghost" type="button" id="animalEditBtn">Edit</button>' +
     '<button class="btn btn-danger-ghost" type="button" id="animalDelBtn">Delete</button></div>';
   $('vacAddBtn').addEventListener('click', function () {
+    if (blockIfNoAccess()) return;
     var treatment = $('vacTreatment').value;
     var note = $('vacNote').value.trim();
     a.vaccinations = a.vaccinations || [];
@@ -2577,6 +2760,7 @@ function openAnimalDetail(id) {
     toast('Health record saved for ' + a.name + '.');
   });
   $('hbAddBtn').addEventListener('click', function () {
+    if (blockIfNoAccess()) return;
     var kind = $('hbKind').value;
     var note = $('hbNote').value.trim();
     var rec = { date: $('hbDate').value || todayStr(), note: note };
@@ -2586,6 +2770,7 @@ function openAnimalDetail(id) {
     toast('Note saved for ' + a.name + '.');
   });
   $('wtAddBtn').addEventListener('click', function () {
+    if (blockIfNoAccess()) return;
     var kg = Number($('wtKg').value);
     if (isNaN(kg) || kg <= 0) { toast('Enter a weight above zero.'); return; }
     a.weights = a.weights || [];
@@ -2813,19 +2998,49 @@ function render() {
   renderStock();
   renderMoney();
   renderProfile();
+  renderTrialNotices();
   renderLimitStates();
+}
+
+/* Trial reminder: in the last 2 days of the trial, a gold notice on
+   Home and Profile says plainly when the trial ends and what the
+   first charge will be — or, for a trial with no PayPal
+   subscription behind it, that it is time to choose a plan. PayPal
+   also emails the farmer; this notice is the app's part. */
+function renderTrialNotices() {
+  var show = trialActive() && trialDaysLeft() <= 2;
+  var html = '';
+  if (show) {
+    var d = trialDaysLeft();
+    var days = d + (d === 1 ? ' day' : ' days');
+    if (state.subscriptionId && state.plan !== 'free') {
+      html = 'Your free trial ends in ' + esc(days) + ' — you\'ll be charged ' + esc(tierMonthlyPrice(state.plan)) + ' / month on ' + esc(trialChargeDate()) + ' unless you cancel. <a href="https://www.paypal.com/myaccount/autopay/" target="_blank" rel="noopener">Cancel in PayPal</a>';
+    } else {
+      html = 'Your free trial ends in ' + esc(days) + ' — choose a plan to keep going.';
+    }
+  }
+  ['trialNoticeHome', 'trialNoticeProfile'].forEach(function (id) {
+    var el = $(id);
+    if (!el) return;
+    el.hidden = !show;
+    if (show) el.innerHTML = html;
+  });
 }
 
 /* Add buttons, money shortcuts and tabs under the plan limit.
    Each add button is off only when its OWN cap is hit — a farmer
    at their animal limit can still add a pond, and vice versa.
-   The three tabs shut together, only when the farm is at (or over)
-   its plan limit as a whole: then the farmer can still see Home
-   and Profile and reach the upgrade sheet, but My Farm, Stock and
-   Money do not open. Disabled buttons and tabs look disabled
+   A farmer with no access at all (no plan, trial ended, or
+   subscription ended) has every add button off too — but their
+   tabs stay OPEN, so their records stay visible, read-only.
+   The three tabs shut together only when a paid farm is at (or
+   over) its plan limit as a whole: then the farmer can still see
+   Home and Profile and reach the plans sheet, but My Farm, Stock
+   and Money do not open. Disabled buttons and tabs look disabled
    (greyed) and tapping them does nothing. */
 function renderLimitStates() {
   var over = isOverPlanLimit();
+  var noAccess = !hasAccess();
   var canAnimals = canAddAnything();
   $('addAnimalBtn').disabled = !canAnimals;
   $('bulkAddBtn').disabled = !canAnimals;
@@ -2837,12 +3052,13 @@ function renderLimitStates() {
     : hasType('fish') ? !canAddPond().ok
     : hasType('crop') ? !canAddAnyPlot() : true;
   $('qaAdd').disabled = qaOff;
-  /* Over the limit: the money actions and the reminder shortcut go
-     grey with the tabs — Home stays view-only. */
-  $('qaSale').disabled = over;
-  $('qaInvoice').disabled = over;
-  $('qaReminder').disabled = over;
-  $('addReminderBtn').disabled = over;
+  /* Over the limit, or with no access: the money actions and the
+     reminder shortcut go grey — no new transactions — while Home
+     stays view-only. */
+  $('qaSale').disabled = over || noAccess;
+  $('qaInvoice').disabled = over || noAccess;
+  $('qaReminder').disabled = over || noAccess;
+  $('addReminderBtn').disabled = over || noAccess;
   document.querySelectorAll('.tab').forEach(function (b) {
     var t = b.getAttribute('data-tab');
     b.disabled = over && (t === 'records' || t === 'stock' || t === 'money');
@@ -2904,7 +3120,7 @@ function wireForms() {
       if (!check.ok) {
         err.hidden = true;
         closeSheets();
-        openSheet('sheet-upgrade');
+        openPlansSheet();
         upgradeNeedTier = check.need;
         renderUpgradeSheet();
         toast(check.why + ' ' + limitToast(check.need));
@@ -2946,11 +3162,11 @@ function wireForms() {
      Poultry is different: chickens are kept in flocks, so bulk-add
      creates ONE flock record with count = the entered number (no
      separate record per bird), named after the prefix. Gate: the
-     add must fit the plan's allowance for that species — Free 15
-     individuals and 1 flock, Small 50 birds/rabbits, Farm 99 medium
-     / 499 birds / 9 cattle. If the request exceeds that, NOTHING
-     is created — the upgrade sheet opens instead. Trial users may
-     add up to 500 at once. */
+     add must fit the plan's allowance for that species — Small 50
+     birds/rabbits, Farm 99 medium / 499 birds / 9 cattle. If the
+     request exceeds that, NOTHING is created — the upgrade sheet
+     opens instead. Trial users may add up to 500 at once. A farmer
+     with no access cannot bulk-add at all. */
   $('bulkSpecies').addEventListener('change', updateBulkSpeciesHint);
   $('bulkAddForm').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -2968,7 +3184,7 @@ function wireForms() {
     if (!check.ok) {
       err.hidden = true;
       closeSheets();
-      openSheet('sheet-upgrade');
+      openPlansSheet();
       upgradeNeedTier = check.need;
       renderUpgradeSheet();
       toast(check.why + ' ' + limitToast(check.need));
@@ -3017,7 +3233,7 @@ function wireForms() {
       if (!pcheck.ok) {
         err.hidden = true;
         closeSheets();
-        openSheet('sheet-upgrade');
+        openPlansSheet();
         upgradeNeedTier = pcheck.need;
         renderUpgradeSheet();
         toast(pcheck.why + ' ' + limitToast(pcheck.need));
@@ -3062,7 +3278,7 @@ function wireForms() {
       if (!acheck.ok) {
         err.hidden = true;
         closeSheets();
-        openSheet('sheet-upgrade');
+        openPlansSheet();
         upgradeNeedTier = acheck.need;
         renderUpgradeSheet();
         toast(acheck.why + ' ' + limitToast(acheck.need));
@@ -3087,6 +3303,7 @@ function wireForms() {
   });
   $('stockForm').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (blockIfNoAccess()) return;
     var err = $('stockError');
     var name = $('stockName').value.trim();
     var qty = Number($('stockQty').value);
@@ -3112,6 +3329,7 @@ function wireForms() {
   });
   $('expenseForm').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (blockIfNoAccess()) return;
     var err = $('expenseError');
     var item = $('expenseItem').value.trim();
     var amount = Number($('expenseAmount').value);
@@ -3124,6 +3342,7 @@ function wireForms() {
   });
   $('saleForm').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (blockIfNoAccess()) return;
     var err = $('saleError');
     var v = $('saleItem').value;
     var qty = Number($('saleQty').value);
@@ -3165,6 +3384,7 @@ function wireForms() {
   });
   $('invoiceForm').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (blockIfNoAccess()) return;
     var err = $('invoiceError');
     var buyer = $('invoiceBuyer').value.trim();
     var items = (state._invLines || []).filter(function (l) { return (l.desc || '').trim() !== ''; })
@@ -3199,6 +3419,7 @@ function wireForms() {
   });
   $('debtPayForm').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (blockIfNoAccess()) return;
     var err = $('debtPayError');
     var amount = Number($('debtPayAmount').value);
     if (isNaN(amount) || amount <= 0) { err.textContent = 'Please enter an amount above zero.'; err.hidden = false; return; }
@@ -3212,6 +3433,7 @@ function wireForms() {
   });
   $('reminderForm').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (blockIfNoAccess()) return;
     var err = $('reminderError');
     var text = $('reminderText').value.trim();
     var due = $('reminderDue').value;
@@ -3451,7 +3673,7 @@ function wireButtons() {
   $('tileStock').addEventListener('click', function () { showTab('stock'); });
   $('addAnimalBtn').addEventListener('click', function () {
     if (!canAddAnything()) {
-      openSheet('sheet-upgrade');
+      openPlansSheet();
       upgradeNeedTier = nextTierUp();
       renderUpgradeSheet();
       toast(limitToast(upgradeNeedTier));
@@ -3471,21 +3693,21 @@ function wireButtons() {
     updateBulkSpeciesHint();
     var c = farmCounts();
     $('bulkAddHint').textContent = trialActive()
-      ? 'Free trial — unlimited animals for ' + trialLabel() + '. Each animal gets its own name, tag and QR code.'
+      ? 'Free trial — full access for ' + trialLabel() + '. Each animal gets its own name, tag and QR code.'
       : state.plan === 'commercial'
         ? 'Unlimited animals on your plan — add up to 500 at once. Each animal gets its own name, tag and QR code.'
         : state.plan === 'farm'
           ? 'Farm plan: up to 99 goats, sheep and pigs, 499 birds and rabbits, 9 cattle. Each animal gets its own name, tag and QR code.'
           : state.plan === 'small'
             ? 'Small plan: up to 50 birds and rabbits together. Each flock gets its own name, tag and QR code.'
-            : 'Free plan: up to 15 animals and 1 poultry flock. Each animal gets its own name, tag and QR code.';
+            : 'Choose a plan to start your 7-day free trial. Each animal gets its own name, tag and QR code.';
     openSheet('sheet-bulk-add');
   });
   $('scannerClose').addEventListener('click', function () { closeScanner(); });
   $('addPondBtn').addEventListener('click', function () {
     var pcheck = canAddPond();
     if (!pcheck.ok) {
-      openSheet('sheet-upgrade');
+      openPlansSheet();
       upgradeNeedTier = pcheck.need;
       renderUpgradeSheet();
       toast(pcheck.why + ' ' + limitToast(pcheck.need));
@@ -3503,6 +3725,7 @@ function wireButtons() {
     openSheet('sheet-plot-form');
   });
   $('addStockBtn').addEventListener('click', function () {
+    if (blockIfNoAccess()) return;
     $('stockForm').reset();
     $('stockId').value = '';
     $('stockFormTitle').textContent = 'Add stock item';
@@ -3520,6 +3743,7 @@ function wireButtons() {
     });
   });
   $('recordSaleBtn').addEventListener('click', function () {
+    if (blockIfNoAccess()) return;
     $('saleQty').value = 10;
     updateSaleTotal();
     resetPayChoice('salePayChoice', 'paid');
@@ -3554,10 +3778,12 @@ function wireButtons() {
     }
   });
   $('addExpenseBtn').addEventListener('click', function () {
+    if (blockIfNoAccess()) return;
     $('expenseForm').reset();
     openSheet('sheet-expense-form');
   });
   $('addInvoiceBtn').addEventListener('click', function () {
+    if (blockIfNoAccess()) return;
     $('invoiceForm').reset();
     state._invLines = [{ desc: '', qty: '', price: '' }];
     renderInvoiceForm();
@@ -3625,9 +3851,19 @@ function wireButtons() {
     save(); closeSheets(); render();
     toast('Farming types saved.');
   });
-  $('upgradeBtn').addEventListener('click', function () { openSheet('sheet-upgrade'); });
-  $('trialBtn').addEventListener('click', startFreeTrial);
-  ['free', 'small', 'farm', 'commercial'].forEach(function (tier) {
+  $('upgradeBtn').addEventListener('click', function () { openPlansSheet(); });
+  /* The trial ends in PayPal, not in this app: a farmer who
+     cancelled there tells the app so here. Two taps, on purpose —
+     this shuts off adding until they resubscribe. */
+  $('reportCancelledBtn').addEventListener('click', function () {
+    askConfirm('Mark your subscription as ended? You will keep seeing your records, but you cannot add anything new until you resubscribe.', function () {
+      state.subscriptionEnded = true;
+      save(); render();
+      openPlansSheet();
+      toast('Your subscription is marked as ended — your records are still here. Resubscribe anytime to keep adding.');
+    });
+  });
+  ['small', 'farm', 'commercial'].forEach(function (tier) {
     $('tierHead-' + tier).addEventListener('click', function () { setUpgradeOpenTier(tier); });
   });
   ['small', 'farm', 'commercial'].forEach(function (tier) {
@@ -3713,6 +3949,9 @@ function init() {
     restoreView(savedView);
     maybeOpenUpgradeFromHash();
     maybeOpenAnimalFromQuery();
+    /* A trial that ended since the last open gets the plans shown
+       once — unless a deep link already opened something instead. */
+    if (!openSheetId) maybePromptTrialEnded();
   } else {
     $('onboarding').hidden = false;
   }
