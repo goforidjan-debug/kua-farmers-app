@@ -952,6 +952,35 @@ function fmtDate(s) {
   if (isNaN(d)) return s;
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+/* Date-format rule: a date input shows the app's formatted date
+   ("4 Dec 2026") as its visible value. The native input stays
+   underneath with transparent text, so tapping the field still opens
+   the native picker; the display span is pointer-events:none and
+   only mirrors the value. Call after any render that injects date
+   inputs (animal / pond / plot detail pages). */
+function enhanceDateInputs(root) {
+  var scope = root || document;
+  if (!scope.querySelectorAll) return;
+  scope.querySelectorAll('input[type="date"]').forEach(function (input) {
+    if (input.getAttribute('data-date-enhanced')) return;
+    input.setAttribute('data-date-enhanced', '1');
+    var wrap = document.createElement('span');
+    wrap.className = 'date-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    var disp = document.createElement('span');
+    disp.className = 'date-display';
+    disp.setAttribute('aria-hidden', 'true');
+    wrap.appendChild(disp);
+    var sync = function () {
+      if (input.value) { disp.textContent = fmtDate(input.value); disp.classList.remove('date-display--empty'); }
+      else { disp.textContent = input.getAttribute('placeholder') || 'Pick a date'; disp.classList.add('date-display--empty'); }
+    };
+    input.addEventListener('change', sync);
+    input.addEventListener('input', sync);
+    sync();
+  });
+}
 function daysUntil(s) {
   if (!s) return null;
   var d = new Date(s + 'T00:00:00').getTime();
@@ -1439,9 +1468,10 @@ function renderHome() {
   }
   var rems = computeReminders();
   $('reminderList').innerHTML = rems.length ? rems.map(function (r) {
-    var doneBtn = (r.manual && !r.done) ? ' <button class="btn btn-ghost btn-small" data-done-reminder="' + r.id + '" type="button">Done</button>' : '';
-    return '<li' + (r.done ? ' class="reminder-done"' : '') + '><strong>' + esc(r.kind) + '.</strong> <span class="reminder-title">' + esc(r.text) + '</span>' +
-      ' <span class="pill' + (r.urgent ? ' pill-red' : '') + '">' + fmtDate(r.due) + '</span>' + doneBtn + '</li>';
+    var doneBtn = (r.manual && !r.done) ? '<button class="btn btn-ghost btn-small" data-done-reminder="' + r.id + '" type="button">Done</button>' : '';
+    var prefix = r.kind === 'Feeding' ? '' : '<strong>' + esc(r.kind) + '.</strong> ';
+    return '<li class="reminder-row' + (r.done ? ' reminder-done' : '') + '"><span class="reminder-text reminder-title">' + prefix + esc(r.text) + '</span>' +
+      '<span class="pill' + (r.urgent ? ' pill-red' : '') + '">' + fmtDate(r.due) + '</span>' + doneBtn + '</li>';
   }).join('') : '<li class="empty-note">No reminders yet. Add animals, ponds or stock and reminders will appear here.</li>';
   var anyOpen = rems.some(function (r) { return !r.done; });
   $('hdrBellDot').hidden = !anyOpen;
@@ -1485,6 +1515,7 @@ function showMoreHtml(key, total) {
 
 /* ---- records ---- */
 function renderRecords() {
+  $('scanQrBtn').hidden = (currentRec !== 'animals');
   var c = farmCounts();
   var note = trialActive() && state.plan === 'free'
     ? 'Free trial — ' + trialLabel() + ' left, with unlimited animals.'
@@ -1506,17 +1537,18 @@ function renderRecords() {
     return '<li><button class="row-card row-card--animal" type="button" data-open-animal="' + a.id + '">' + thumb +
       '<span class="rec-body"><span class="row-title">' + esc(a.name) + '</span>' +
       '<span class="row-sub">' + esc(a.species) + ' · ' + esc(a.sex) + (isPoultry(a.species) && animalCount(a) > 1 ? ' · ' + animalCount(a).toLocaleString('en-US') + ' birds' : '') + (age ? ' · ' + age : '') + '</span>' +
-      '<span class="row-meta"><span class="pill">Tag ' + esc(a.tag) + '</span><span class="pill">' + vcount + ' vaccination' + (vcount === 1 ? '' : 's') + '</span>' + (w ? '<span class="pill pill-gold">' + fmtKg(w.kg) + ' kg</span>' : '') + '</span></span>' +
+      '<span class="row-meta"><span class="pill">' + esc(a.tag) + '</span><span class="pill">' + vcount + ' vaccination' + (vcount === 1 ? '' : 's') + '</span>' + (w ? '<span class="pill pill-gold">' + fmtKg(w.kg) + ' kg</span>' : '') + '</span></span>' +
       '</button></li>';
   });
   $('animalList').innerHTML = animalRows.length ? animalRows.slice(0, shownRows('animals', animalRows.length)).join('') : '<li class="empty-note">No animals yet. Add your first animal to start its record.</li>';
   $('animalMore').innerHTML = showMoreHtml('animals', animalRows.length);
   var pondRows = state.ponds.map(function (p) {
-    var extras = [p.size || '', p.pondType || '', p.avgWeight ? 'Avg ' + p.avgWeight : ''].filter(function (x) { return x; }).join(' · ');
-    return '<li><button class="row-card" type="button" data-open-pond="' + p.id + '">' +
+    var species = p.species === 'tilapia' ? 'Tilapia' : 'Catfish';
+    var meta = [p.size || '', p.pondType || '', p.avgWeight ? 'Avg ' + p.avgWeight : '', p.harvestBy ? 'Harvest by ' + fmtDate(p.harvestBy) : ''].filter(function (x) { return x; }).join(' · ');
+    return '<li class="pond-card"><button class="row-card" type="button" data-open-pond="' + p.id + '">' +
       '<p class="row-title">' + esc(p.name) + '</p>' +
-      '<p class="row-sub">' + (p.species === 'tilapia' ? 'Tilapia' : 'Catfish') + ' · ' + Number(p.count || 0).toLocaleString('en-US') + ' stocked' + (p.stocked ? ' · Stocked ' + fmtDate(p.stocked) : '') + (p.harvestBy ? ' · Harvest by ' + fmtDate(p.harvestBy) : '') + '</p>' +
-      (extras ? '<p class="row-sub">' + esc(extras) + '</p>' : '') +
+      '<p class="row-sub"><strong>' + Number(p.count || 0).toLocaleString('en-US') + ' ' + species.toLowerCase() + '</strong>' + (p.stocked ? ' · Stocked ' + fmtDate(p.stocked) : '') + '</p>' +
+      (meta ? '<p class="row-sub">' + esc(meta) + '</p>' : '') +
       '<div class="row-meta"><span class="pill">' + esc(p.feed || 'Feeding not set') + '</span>' + (p.lastFed === todayStr() ? '<span class="pill">Fed today</span>' : '<span class="pill pill-gold">Feeding due</span>') + '</div>' +
       '</button><div class="row-actions"><button class="btn btn-ghost btn-small" type="button" data-pond-feed="' + p.id + '">Log feeding</button>' +
       '<button class="btn btn-primary btn-small" type="button" data-pond-sell="' + p.id + '">Sell fish</button></div></li>';
@@ -1555,7 +1587,19 @@ function renderStock() {
   cats.forEach(function (cat) {
     state.stock.filter(function (s) { return s.category === cat; }).forEach(function (s) { orderedStock.push(s); });
   });
-  var visibleStock = orderedStock.slice(0, shownRows('stock', orderedStock.length));
+  /* Category-aware show-more (A23): at least one row per category
+     appears before the fold, so Tools and Produce are never hidden
+     entirely behind "Show more". */
+  var stockShown = shownRows('stock', orderedStock.length);
+  var visibleStock = [];
+  cats.forEach(function (cat) {
+    var first = orderedStock.find(function (s) { return s.category === cat; });
+    if (first) visibleStock.push(first);
+  });
+  orderedStock.forEach(function (s) {
+    if (visibleStock.length >= stockShown) return;
+    if (visibleStock.indexOf(s) === -1) visibleStock.push(s);
+  });
   var html = '';
   cats.forEach(function (cat) {
     var items = visibleStock.filter(function (s) { return s.category === cat; });
@@ -1564,19 +1608,19 @@ function renderStock() {
     items.forEach(function (s) {
       var isLow = Number(s.lowAt || 0) > 0 && Number(s.qty) <= Number(s.lowAt);
       var lowBar = '';
+      var lowLabel = '';
       if (isLow) {
         var lowW = Math.min(100, (Number(s.qty) / (Number(s.lowAt) * 3)) * 100);
         lowBar = '<div class="low-bar' + (Number(s.qty) === 0 ? ' low-bar-zero' : '') + '" style="width:' + lowW + '%"></div>';
+        lowLabel = '<p class="low-bar-label">' + Number(s.qty) + ' ' + esc(s.unit) + ' left · reorder at ' + Number(s.lowAt) + ' ' + esc(s.unit) + '</p>';
       }
-      html += '<div class="kv"><div><b>' + esc(s.name) + '</b>' +
+      html += '<div class="stock-item"><button class="stock-row" type="button" data-stock-edit="' + s.id + '"><span><b>' + esc(s.name) + '</b>' +
         (isLow ? ' <span class="low-badge">Low stock</span>' : '') +
-        (s.price ? '<br><span style="color:var(--muted);font-size:.9rem">Sells at ' + money(s.price) + '</span>' : '') + '</div>' +
-        '<span class="qty-stepper"><button type="button" data-stock-dec="' + s.id + '" aria-label="Use one">−</button>' +
+        (s.price ? '<br><span style="color:var(--muted);font-size:.9rem">Sells at ' + money(s.price) + '</span>' : '') + '</span></button>' + lowBar + lowLabel +
+        '<div class="stock-actions"><span class="qty-stepper"><button type="button" data-stock-dec="' + s.id + '" aria-label="Use one">−</button>' +
         '<span class="qty-val">' + Number(s.qty) + ' ' + esc(s.unit) + '</span>' +
-        '<button type="button" data-stock-inc="' + s.id + '" aria-label="Add one">+</button></span></div>' + lowBar +
-        '<div style="display:flex;gap:8px;margin:4px 0 8px"><button class="btn btn-ghost btn-small" type="button" data-stock-edit="' + s.id + '">Edit</button>' +
-        (s.category === 'Produce' ? '<button class="btn btn-primary btn-small" type="button" data-stock-sell="' + s.id + '">Sell</button>' : '') +
-        '<button class="btn btn-ghost btn-small" type="button" data-stock-del="' + s.id + '">Delete</button></div>';
+        '<button type="button" data-stock-inc="' + s.id + '" aria-label="Add one">+</button></span>' +
+        (s.category === 'Produce' ? '<button class="btn btn-primary btn-small" type="button" data-stock-sell="' + s.id + '">Sell</button>' : '') + '</div></div>';
     });
     html += '</li>';
   });
@@ -1590,6 +1634,7 @@ function renderMoney() {
   $('mEarned').textContent = money(t.earned);
   $('mSpent').textContent = money(t.spent);
   $('mProfit').textContent = money(t.profit);
+  $('mOwed').textContent = money(totalOwed());
   /* quick sale items: produce stock first, then other */
   var sel = $('saleItem');
   var current = sel.value;
@@ -1620,15 +1665,15 @@ function renderMoney() {
   state.expenses.forEach(function (e) { entries.push({ d: e.date, kind: 'expense', label: e.item, amount: -Math.abs(Number(e.amount) || 0) }); });
   entries.sort(function (a, b) { return (b.d || '').localeCompare(a.d || ''); });
   $('cashList').innerHTML = entries.length ? entries.slice(0, shownRows('cash', entries.length)).map(function (e) {
-    var cls = e.amount >= 0 ? 'green' : '';
-    return '<li><div style="display:flex;justify-content:space-between;gap:10px"><span>' + esc(e.label) + '<br><span style="color:var(--muted);font-size:.85rem">' + fmtDate(e.d) + '</span></span><strong class="' + cls + '" style="white-space:nowrap;flex-shrink:0">' + (e.amount >= 0 ? '+' : '-') + money(Math.abs(e.amount)) + '</strong></div></li>';
+    var cls = e.amount >= 0 ? 'green' : 'money-out';
+    return '<li><div class="mrow"><span class="mrow-title">' + esc(e.label) + '</span><strong class="mrow-amt ' + cls + '">' + (e.amount >= 0 ? '+' : '-') + money(Math.abs(e.amount)) + '</strong></div><div class="mrow-meta"><span>' + fmtDate(e.d) + '</span></div></li>';
   }).join('') : '<li class="empty-note">Nothing yet. Record a sale or an expense and it shows here.</li>';
   $('cashMore').innerHTML = showMoreHtml('cash', entries.length);
   var invoiceRows = state.invoices.slice().reverse();
   $('invoiceList').innerHTML = invoiceRows.length ? invoiceRows.slice(0, shownRows('invoices', invoiceRows.length)).map(function (inv) {
-    return '<li><button class="row-card" type="button" data-open-invoice="' + inv.id + '" style="border:0;padding:0">' +
-      '<div style="display:flex;justify-content:space-between;gap:10px"><span><strong>' + esc(inv.number) + '</strong> — ' + esc(inv.buyer) + '<br><span style="color:var(--muted);font-size:.85rem">' + fmtDate(inv.date) + '</span></span>' +
-      '<span style="text-align:right"><strong>' + money(inv.total) + '</strong><br>' + (inv.paid ? '<span class="pill">Paid</span>' : '<span class="pill pill-gold">Unpaid</span>') + '</span></div></button></li>';
+    return '<li><button class="row-card" type="button" data-open-invoice="' + inv.id + '" style="border:0;padding:0;box-shadow:none">' +
+      '<span class="mrow"><span class="mrow-title"><strong>' + esc(inv.number) + '</strong> — ' + esc(inv.buyer) + '</span><strong class="mrow-amt">' + money(inv.total) + '</strong></span>' +
+      '<span class="mrow-meta"><span>' + fmtDate(inv.date) + '</span>' + (inv.paid ? '<span class="pill">Paid</span>' : '<span class="pill pill-gold">Unpaid</span>') + '</span></button></li>';
   }).join('') : '<li class="empty-note">No invoices yet. Create one for a buyer and share it from here.</li>';
   $('invoiceMore').innerHTML = showMoreHtml('invoices', invoiceRows.length);
   renderDebtors();
@@ -1660,9 +1705,9 @@ function renderDebtors() {
   $('debtorsTotal').textContent = money(Math.round(total * 100) / 100);
   $('debtorsList').innerHTML = openKeys.length ? openKeys.map(function (k) {
     var b = openByBuyer[k];
-    return '<li><button class="row-card" type="button" data-open-debtor="' + esc(k) + '" style="border:0;padding:0">' +
-      '<div style="display:flex;justify-content:space-between;gap:10px"><span><strong>' + esc(b.display) + '</strong><br><span style="color:var(--muted);font-size:.85rem">' + b.count + (b.count === 1 ? ' credit' : ' credits') + ' open</span></span>' +
-      '<strong class="green" style="white-space:nowrap">' + money(b.total) + '</strong></div></button></li>';
+    return '<li><button class="row-card" type="button" data-open-debtor="' + esc(k) + '" style="border:0;padding:0;box-shadow:none">' +
+      '<span class="mrow"><span class="mrow-title"><strong>' + esc(b.display) + '</strong></span><strong class="mrow-amt green">' + money(b.total) + '</strong></span>' +
+      '<span class="mrow-meta"><span>' + b.count + (b.count === 1 ? ' credit' : ' credits') + ' open</span></span></button></li>';
   }).join('') : '<li class="empty-note">Nobody owes you right now. Credit sales will appear here.</li>';
   var settledKeys = Object.keys(settledByBuyer).sort(function (a, b) { return settledByBuyer[b].total - settledByBuyer[a].total; });
   /* Settled debts live in a closed drop-down (same pattern as the
@@ -1674,7 +1719,7 @@ function renderDebtors() {
       '<svg class="tier-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
       '<div class="tier-body" id="settledBody"' + (settledOpen ? '' : ' hidden') + '><ul class="list-plain">' + settledKeys.map(function (k) {
       var b = settledByBuyer[k];
-      return '<li><div style="display:flex;justify-content:space-between;gap:10px"><span>' + esc(b.display) + '<br><span style="color:var(--muted);font-size:.85rem">' + b.count + (b.count === 1 ? ' credit' : ' credits') + ' · Paid in full</span></span><strong style="white-space:nowrap">' + money(b.total) + '</strong></div></li>';
+      return '<li><div class="mrow"><span class="mrow-title">' + esc(b.display) + '</span><strong class="mrow-amt">' + money(b.total) + '</strong></div><div class="mrow-meta"><span>' + b.count + (b.count === 1 ? ' credit' : ' credits') + ' · Paid in full</span></div></li>';
     }).join('') + '</ul></div></div>'
     : '';
 }
@@ -2114,6 +2159,7 @@ function renderUpgradeSheet() {
     else $('tierBuy-' + b[0]).hidden = true;
   });
   $('trialBtn').hidden = !(state.plan === 'free' && !state.trialUsed);
+  $('trialCaption').hidden = $('trialBtn').hidden;
 }
 /* One tier's buy area: hides the whole area when the farmer is
    already on or above the tier; hides the Monthly / Yearly choice
@@ -2339,37 +2385,38 @@ function openAnimalDetail(id) {
         (sortedW.length >= 2 ? '<div class="kv"><span>First weight</span><b>' + fmtKg(firstW.kg) + ' kg</b></div>' + gainHtml + adgHtml : '')
       : '<p class="empty-note">No weights recorded yet.</p>') +
     '<ul class="timeline">' + (weighList || '<li class="empty-note">Record the first weight below.</li>') + '</ul>' +
-    '<div class="form-row"><div><input class="input" id="wtDate" type="date" value="' + todayStr() + '"></div>' +
-    '<div><input class="input" id="wtKg" type="number" min="0" step="any" placeholder="Weight in kg"></div></div>' +
-    '<button class="btn btn-primary" type="button" id="wtAddBtn">Save weight</button>' +
+    '<div class="form-row"><div><label class="field-label" for="wtDate">Date</label><input class="input" id="wtDate" type="date" value="' + todayStr() + '"></div>' +
+    '<div><label class="field-label" for="wtKg">Weight (kg)</label><input class="input" id="wtKg" type="number" min="0" step="any" placeholder="Weight in kg"></div></div>' +
+    '<button class="btn btn-primary btn-block" type="button" id="wtAddBtn">Save weight</button>' +
     '<label class="field-label" for="wtTarget">Target weight (kg) <span class="optional">(optional)</span></label>' +
     '<div class="form-row"><div><input class="input" id="wtTarget" type="number" min="0" step="any" placeholder="e.g. 250" value="' + esc(a.targetKg != null ? String(a.targetKg) : '') + '"></div>' +
     '<div><button class="btn btn-ghost btn-block" type="button" id="wtTargetBtn" style="margin-top:4px">Set target</button></div></div>' +
     (a.targetKg && Number(a.targetKg) > 0 ? '<p class="field-hint">Target: ' + fmtKg(a.targetKg) + ' kg' + (latestW ? ' · Now ' + fmtKg(latestW.kg) + ' kg' : '') + '.</p>' : '') +
     '</div>';
   $('animalDetailBody').innerHTML =
+    '<div class="detail-card">' +
     '<div class="kv"><span>Type</span><b>' + esc(a.species) + ' · ' + esc(a.sex) + (isPoultry(a.species) && animalCount(a) > 1 ? ' · ' + animalCount(a).toLocaleString('en-US') + ' birds' : '') + (animalAge(a) ? ' · ' + animalAge(a) : '') + '</b></div>' +
     (a.dob ? '<div class="kv"><span>Born or bought</span><b>' + fmtDate(a.dob) + '</b></div>' : '') +
     (a.notes ? '<div class="kv"><span>Notes</span><b>' + esc(a.notes) + '</b></div>' : '') +
     '<div class="qr-wrap">' + (qr ? '<img src="' + qr + '" alt="QR tag for ' + esc(a.name) + '">' : '') +
-    '<p><span class="pill pill-gold qr-tag">Tag ' + esc(a.tag) + '</span></p><p class="fineprint">Print this code and stick it on the pen — scan it with Kua to open ' + esc(a.name) + '’s record.</p></div>' +
+    '<p><span class="pill pill-gold qr-tag">Tag ' + esc(a.tag) + '</span></p><p class="fineprint">Print this code and stick it on the pen — scan it with Kua to open ' + esc(a.name) + '’s record.</p></div></div>' +
     weightHtml +
-    '<p class="subhead">Vaccination &amp; health history</p><ul class="timeline">' + (vacs || '<li class="empty-note">No vaccinations recorded yet.</li>') + '</ul>' +
-    '<div class="form-row"><div><select class="input" id="vacTreatment"><option>PPR</option><option>Deworming</option><option>Anthrax</option><option>CBPP</option><option>Swine fever</option><option>Newcastle</option><option>Other</option></select></div>' +
-    '<div><input class="input" id="vacDate" type="date" value="' + todayStr() + '"></div></div>' +
-    '<div class="form-row"><div><input class="input" id="vacNext" type="date" placeholder="Next due"></div>' +
-    '<div><input class="input" id="vacNote" type="text" placeholder="Note (optional)"></div></div>' +
-    '<button class="btn btn-primary" type="button" id="vacAddBtn">Save record</button>' +
+    '<div class="detail-card"><p class="subhead">Vaccination &amp; health history</p><ul class="timeline">' + (vacs || '<li class="empty-note">No vaccinations recorded yet.</li>') + '</ul>' +
+    '<div class="form-row"><div><label class="field-label" for="vacTreatment">Treatment</label><select class="input" id="vacTreatment"><option>PPR</option><option>Deworming</option><option>Anthrax</option><option>CBPP</option><option>Swine fever</option><option>Newcastle</option><option>Other</option></select></div>' +
+    '<div><label class="field-label" for="vacDate">Date given</label><input class="input" id="vacDate" type="date" value="' + todayStr() + '"></div></div>' +
+    '<div class="form-row"><div><label class="field-label" for="vacNext">Next due</label><input class="input" id="vacNext" type="date" placeholder="Next due"></div>' +
+    '<div><label class="field-label" for="vacNote">Note</label><input class="input" id="vacNote" type="text" placeholder="Note (optional)"></div></div>' +
+    '<button class="btn btn-primary btn-block" type="button" id="vacAddBtn">Save record</button></div>' +
     '<div class="detail-card"><p class="subhead">Heat &amp; breeding</p><ul class="timeline">' + (heat || '') + (breed || '') + ((heat || breed) ? '' : '<li class="empty-note">Nothing recorded yet.</li>') + '</ul>' +
-    '<div class="form-row"><div><input class="input" id="hbDate" type="date" value="' + todayStr() + '"></div>' +
-    '<div><select class="input" id="hbKind"><option value="heat">Heat</option><option value="breeding">Breeding</option></select></div></div>' +
-    '<input class="input" id="hbNote" type="text" placeholder="Note, e.g. Crossed with the neighbour’s buck">' +
-    '<button class="btn btn-ghost" type="button" id="hbAddBtn">Add note</button></div>' +
-    '<p class="subhead">Photo records</p><div class="photo-grid">' + photos + '</div>' +
-    '<label class="btn btn-ghost" for="animalPhotoInput">Add a photo</label><input id="animalPhotoInput" type="file" accept="image/*" hidden>' +
-    '<div class="btn-row"><button class="btn btn-ghost" type="button" id="printQrBtn">Print QR code</button>' +
+    '<div class="form-row"><div><label class="field-label" for="hbDate">Date</label><input class="input" id="hbDate" type="date" value="' + todayStr() + '"></div>' +
+    '<div><label class="field-label" for="hbKind">Type</label><select class="input" id="hbKind"><option value="heat">Heat</option><option value="breeding">Breeding</option></select></div></div>' +
+    '<label class="field-label" for="hbNote">Note</label><input class="input" id="hbNote" type="text" placeholder="Note, e.g. Crossed with the neighbour’s buck">' +
+    '<button class="btn btn-ghost btn-block" type="button" id="hbAddBtn">Add note</button></div>' +
+    '<div class="detail-card"><p class="subhead">Photo records</p><div class="photo-grid">' + photos + '</div>' +
+    '<label class="btn btn-ghost" for="animalPhotoInput">Add a photo</label><input id="animalPhotoInput" type="file" accept="image/*" hidden></div>' +
+    '<div class="btn-row"><button class="btn btn-ghost" type="button" id="printQrBtn">Print QR</button>' +
     '<button class="btn btn-ghost" type="button" id="animalEditBtn">Edit</button>' +
-    '<button class="btn btn-danger-ghost" type="button" id="animalDelBtn">Delete animal</button></div>';
+    '<button class="btn btn-danger-ghost" type="button" id="animalDelBtn">Delete</button></div>';
   $('vacAddBtn').addEventListener('click', function () {
     var treatment = $('vacTreatment').value;
     var note = $('vacNote').value.trim();
@@ -2443,6 +2490,7 @@ function openAnimalDetail(id) {
       toast(a.name + ' deleted.');
     });
   });
+  enhanceDateInputs($('animalDetailBody'));
   $('animalDetailPage').hidden = false;
   document.body.style.overflow = 'hidden';
   window.scrollTo(0, 0);
@@ -2506,10 +2554,10 @@ function openPondDetail(id) {
     '<button class="btn btn-ghost" type="button" id="pondEditBtn">Edit</button>' +
     '<button class="btn btn-danger-ghost" type="button" id="pondDelBtn">Delete pond</button></div>' +
     '<p class="subhead">Feeding log</p><ul class="timeline">' + (feedLog || '<li class="empty-note">No feedings logged yet.</li>') + '</ul>' +
-    '<div class="form-row"><div><input class="input" id="feedDate" type="date" value="' + todayStr() + '"></div>' +
-    '<div><input class="input" id="feedAmount" type="text" placeholder="Amount, e.g. 5 kg"></div></div>' +
-    '<input class="input" id="feedType" type="text" placeholder="Feed, e.g. Floating pellets">' +
-    '<button class="btn btn-ghost" type="button" id="feedAddBtn">Log feeding</button>';
+    '<div class="form-row"><div><label class="field-label" for="feedDate">Date</label><input class="input" id="feedDate" type="date" value="' + todayStr() + '"></div>' +
+    '<div><label class="field-label" for="feedAmount">Amount</label><input class="input" id="feedAmount" type="text" placeholder="Amount, e.g. 5 kg"></div></div>' +
+    '<label class="field-label" for="feedType">Feed</label><input class="input" id="feedType" type="text" placeholder="Feed, e.g. Floating pellets">' +
+    '<button class="btn btn-ghost btn-block" type="button" id="feedAddBtn">Log feeding</button>';
   $('pondFedBtn').addEventListener('click', function () {
     var msg = logPondFeeding(p);
     openPondDetail(id); render();
@@ -2545,6 +2593,7 @@ function openPondDetail(id) {
       toast(p.name + ' deleted.');
     });
   });
+  enhanceDateInputs($('pondDetailBody'));
   openSheet('sheet-pond-detail');
 }
 function openPlotDetail(id) {
@@ -2562,9 +2611,9 @@ function openPlotDetail(id) {
     (pl.planted ? '<div class="kv"><span>Planted</span><b>' + fmtDate(pl.planted) + '</b></div>' : '') +
     (pl.harvestBy ? '<div class="kv"><span>Harvest by</span><b>' + fmtDate(pl.harvestBy) + '</b></div>' : '') +
     '<p class="subhead">Notes</p><ul class="timeline">' + (notes || '<li class="empty-note">No notes yet.</li>') + '</ul>' +
-    '<div class="form-row"><div><input class="input" id="plotNoteDate" type="date" value="' + todayStr() + '"></div>' +
-    '<div><input class="input" id="plotNoteText" type="text" placeholder="Note, e.g. Weeded the rows"></div></div>' +
-    '<button class="btn btn-ghost" type="button" id="plotNoteAddBtn">Add note</button>' +
+    '<div class="form-row"><div><label class="field-label" for="plotNoteDate">Date</label><input class="input" id="plotNoteDate" type="date" value="' + todayStr() + '"></div>' +
+    '<div><label class="field-label" for="plotNoteText">Note</label><input class="input" id="plotNoteText" type="text" placeholder="Note, e.g. Weeded the rows"></div></div>' +
+    '<button class="btn btn-ghost btn-block" type="button" id="plotNoteAddBtn">Add note</button>' +
     '<div class="btn-row"><button class="btn btn-ghost" type="button" id="plotEditBtn">Edit</button>' +
     '<button class="btn btn-danger-ghost" type="button" id="plotDelBtn">Delete plot</button></div>';
   $('plotNoteAddBtn').addEventListener('click', function () {
@@ -2595,6 +2644,7 @@ function openPlotDetail(id) {
       toast(pl.name + ' deleted.');
     });
   });
+  enhanceDateInputs($('plotDetailBody'));
   openSheet('sheet-plot-detail');
 }
 
@@ -3044,6 +3094,7 @@ function wireClicks() {
       $('stockLow').value = se.lowAt || '';
       $('stockPrice').value = se.price || '';
       $('stockFormTitle').textContent = 'Edit stock item';
+      $('stockDeleteBtn').hidden = false;
       openSheet('sheet-stock-form');
       return;
     }
@@ -3249,7 +3300,18 @@ function wireButtons() {
     $('stockForm').reset();
     $('stockId').value = '';
     $('stockFormTitle').textContent = 'Add stock item';
+    $('stockDeleteBtn').hidden = true;
     openSheet('sheet-stock-form');
+  });
+  $('stockDeleteBtn').addEventListener('click', function () {
+    var id = $('stockId').value;
+    var sd = state.stock.find(function (x) { return x.id === id; });
+    if (!sd) return;
+    askConfirm('Delete ' + sd.name + ' from stock?', function () {
+      state.stock = state.stock.filter(function (x) { return x.id !== id; });
+      save(); closeSheets(); render();
+      toast(sd.name + ' deleted.');
+    });
   });
   $('recordSaleBtn').addEventListener('click', function () {
     $('saleQty').value = 10;
@@ -3434,6 +3496,7 @@ function init() {
   wireForms();
   wireClicks();
   wireButtons();
+  enhanceDateInputs(document);
   initInstall();
   if (state.onboarded) {
     enterApp();
