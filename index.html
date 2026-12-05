@@ -20,7 +20,7 @@
         --green-grad:linear-gradient(135deg,#092b1d 0%,#115740 100%);
         --green-grad-btn:linear-gradient(90deg,#092b1d 0%,#115740 100%);
         --gold-grad:linear-gradient(90deg,#c9971c,#e8b93b);
-        --green-soft:#eef5f1;
+        --green-soft:#e6f1e8;
         --green-line:#d7e6dd;
         --gold:#c9971c;
         --gold-dark:#a8841f;
@@ -52,7 +52,7 @@
         display:inline-flex;align-items:center;justify-content:center;gap:10px;
         min-height:52px;padding:14px 28px;border-radius:10px;
         font-family:"Archivo",sans-serif;font-weight:700;font-size:16px;
-        text-decoration:none;border:2px solid transparent;cursor:pointer;
+        text-decoration:none;border:2px solid transparent;cursor:pointer;white-space:nowrap;
         transition:background .15s ease,border-color .15s ease,color .15s ease;
       }
       .btn-gold{background:var(--gold-grad);color:#000;}
@@ -80,11 +80,14 @@
         padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;border-radius:8px;
       }
       .nav a.navlink:hover{background:var(--green-soft);}
-      .nav .btn{min-height:44px;padding:10px 20px;font-size:15px;margin-left:8px;}
+      .nav .btn{margin-left:8px;}
       @media (max-width:640px){
         .nav a.navlink{display:none;}
         .brand-name{font-size:17px;white-space:nowrap;}
         .brand-name small{display:none;}
+        /* Responsive exception to the uniform button: same 52px height,
+           radius and 16px font as every .btn — only the horizontal
+           padding narrows, so brand + button fit at 390px. */
         .nav .btn{padding:10px 16px;}
       }
 
@@ -93,19 +96,18 @@
       .hero-in{
         position:relative;z-index:1;
         display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;
-        padding-top:64px;padding-bottom:72px;
+        padding-top:56px;padding-bottom:64px;
       }
-      .hero .logo-big{width:118px;height:118px;border-radius:24px;margin-bottom:26px;box-shadow:0 10px 30px rgba(0,0,0,.35);}
       .hero .madefor{
         display:inline-block;background:rgba(212,175,55,.16);color:var(--gold);
         font-weight:700;font-size:13.5px;letter-spacing:.09em;text-transform:uppercase;
-        padding:7px 14px;border-radius:999px;margin-bottom:20px;
+        padding:7px 14px;border-radius:999px;margin-bottom:16px;
       }
-      .hero h1{color:#fff;font-size:clamp(38px,5.4vw,58px);font-weight:900;letter-spacing:-.01em;margin-bottom:18px;}
+      .hero h1{color:#fff;font-size:clamp(38px,5.4vw,58px);font-weight:900;letter-spacing:-.01em;margin-bottom:14px;}
       .hero h1 .gold{color:var(--gold);}
-      .hero p.lede{font-size:19px;color:#cfe0d6;max-width:32em;margin-bottom:30px;}
+      .hero p.lede{font-size:19px;color:#cfe0d6;max-width:32em;margin-bottom:24px;}
       .hero-cta{display:flex;flex-wrap:wrap;gap:14px;}
-      .hero-points{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:30px;color:#cfe0d6;font-size:15px;font-weight:600;}
+      .hero-points{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:24px;color:#cfe0d6;font-size:15px;font-weight:600;}
       .hero-points span{display:inline-flex;align-items:center;gap:8px;}
       .hero-points svg{flex:none;}
 
@@ -118,7 +120,7 @@
         transform:rotate(2deg);
       }
       @media (max-width:880px){
-        .hero-in{grid-template-columns:1fr;padding-top:44px;padding-bottom:48px;gap:40px;}
+        .hero-in{grid-template-columns:1fr;padding-top:40px;padding-bottom:44px;gap:32px;}
         .phone-img{transform:none;}
       }
 
@@ -126,9 +128,9 @@
          edge to edge at the top, very faded, the headline and phone sit on it */
       .hero-bg{position:absolute;top:0;left:0;right:0;z-index:0;overflow:hidden;pointer-events:none;}
       .hero-bg img{
-        width:100%;height:auto;display:block;opacity:.08;
-        -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 62%,transparent 98%);
-        mask-image:linear-gradient(to bottom,#000 0%,#000 62%,transparent 98%);
+        width:100%;height:auto;display:block;opacity:.14;
+        -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 48%,transparent 92%);
+        mask-image:linear-gradient(to bottom,#000 0%,#000 48%,transparent 92%);
       }
 
       /* ---------- Ghana strip ---------- */
@@ -151,20 +153,30 @@
       .feature{
         background:#fff;border:1px solid var(--green-line);border-radius:var(--radius);
         padding:26px 24px;
+        box-shadow:0 1px 2px rgba(9,43,29,.05),0 4px 16px rgba(9,43,29,.06);
       }
+      .feature:last-child{grid-column:1 / -1;}
       section.alt .feature{border-color:#cfe0d5;}
       .feature .icon{
-        width:52px;height:52px;border-radius:12px;background:var(--green-grad-btn);
+        width:52px;height:52px;border-radius:12px;background:var(--green-soft);
         display:flex;align-items:center;justify-content:center;margin-bottom:16px;
       }
       .feature h3{font-size:19px;font-weight:800;margin-bottom:8px;}
       .feature p{color:var(--muted);font-size:15.5px;}
       @media (max-width:960px){ .features{grid-template-columns:repeat(2,1fr);} }
-      @media (max-width:600px){ .features{grid-template-columns:1fr;} section.block{padding:56px 0;} }
+      @media (max-width:600px){
+        .features{grid-template-columns:1fr;}
+        section.block{padding:56px 0;}
+        .phone-img{width:min(300px,86vw);margin:0 auto;}
+        .ghana-in{flex-wrap:nowrap;gap:10px;}
+        .ghana .flag svg{width:32px;height:22px;}
+        .ghana p{font-size:14.5px;}
+        .foot-links{grid-template-columns:1fr 1fr;}
+      }
 
       /* steps */
       .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;}
-      .step{background:var(--green-grad);border-radius:var(--radius);padding:30px 26px;color:#fff;}
+      .step{background:var(--green-grad);border-radius:var(--radius);padding:26px 24px;color:#fff;box-shadow:0 1px 2px rgba(9,43,29,.05),0 4px 16px rgba(9,43,29,.06);}
       .step .num{
         font-family:"Archivo",sans-serif;font-weight:900;font-size:15px;color:#000;
         background:var(--gold-grad);width:38px;height:38px;border-radius:50%;
@@ -176,7 +188,7 @@
 
       /* pricing */
       .plans{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;max-width:1200px;align-items:start;}
-      .plan{border:1px solid var(--green-line);border-radius:var(--radius);padding:24px 22px;background:#fff;display:flex;flex-direction:column;}
+      .plan{border:1px solid var(--green-line);border-radius:var(--radius);padding:26px 24px;background:#fff;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(9,43,29,.05),0 4px 16px rgba(9,43,29,.06);}
       .plan .plan-name{font-family:"Archivo",sans-serif;font-weight:800;font-size:15px;letter-spacing:.07em;text-transform:uppercase;color:var(--green);}
       .plan .price{font-family:"Archivo",sans-serif;font-weight:900;font-size:34px;margin:8px 0 0;color:var(--green);}
       .plan .per{color:var(--muted);font-size:15px;margin-bottom:16px;}
@@ -190,7 +202,7 @@
       .plan summary{display:block;list-style:none;cursor:pointer;}
       .plan summary::-webkit-details-marker{display:none;}
       .plan-head-row{display:flex;align-items:center;gap:8px;}
-      .plan-head-row .popular{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--gold);}
+      .plan-head-row .popular{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#8a6508;background:var(--gold-soft);padding:4px 8px;border-radius:999px;}
       .plan-head .plan-name,.plan-head .price{display:block;}
       .plan-chev{flex:none;margin-left:auto;color:var(--green);transition:transform .2s ease;}
       .plan[open ] .plan-chev{transform:rotate(180deg);}
@@ -201,7 +213,7 @@
       @media (max-width:700px){ .plans{grid-template-columns:1fr;} }
 
       /* FAQ */
-      .faq{max-width:760px;display:grid;gap:12px;}
+      .faq{max-width:760px;margin:0 auto;display:grid;gap:12px;}
       .faq details{background:#fff;border:1px solid var(--green-line);border-radius:var(--radius);padding:4px 24px;}
       .faq summary{
         cursor:pointer;font-family:"Archivo",sans-serif;font-weight:700;font-size:17.5px;color:var(--green);
@@ -222,14 +234,14 @@
       .final .contact-line a:hover{text-decoration:underline;}
 
       /* footer */
-      footer{background:var(--green-grad);color:#bcd2c4;border-top:1px solid rgba(212,175,55,.35);}
-      .foot-in{display:flex;flex-wrap:wrap;gap:18px 34px;align-items:center;padding-top:28px;padding-bottom:34px;font-size:14.5px;}
+      footer{background:var(--green-grad);color:#bcd2c4;border-top:3px solid var(--gold);}
+      .foot-in{display:flex;flex-wrap:wrap;gap:18px 34px;align-items:flex-start;padding-top:28px;padding-bottom:34px;font-size:14.5px;}
       .foot-in .brand-name{color:#fff;}
       .foot-in .brand-name small{color:#bcd2c4;}
-      .foot-links{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px 22px;}
+      .foot-links{margin-left:auto;flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px 22px;}
       .foot-links a{color:#bcd2c4;text-decoration:none;font-weight:600;padding:8px 2px;min-height:36px;display:inline-flex;align-items:center;}
       .foot-links a:hover{color:var(--gold);}
-      .foot-base{border-top:1px solid rgba(255,255,255,.12);padding:16px 0 22px;font-size:13.5px;color:#8fae9c;}
+      .foot-base{border-top:1px solid rgba(255,255,255,.12);padding:16px 0 22px;font-size:13.5px;color:#bcd2c4;}
 
       /* ---------- WhatsApp contact ---------- */
       .final .wa-line{
@@ -252,6 +264,7 @@
         .wa-float{right:14px;padding:12px;font-size:14.5px;}
         .wa-float .wa-label{display:none;}
         .hero-points{font-size:14px;}
+        .foot-links{grid-template-columns:1fr;}
         footer{padding-bottom:90px;}
       }
 
@@ -290,7 +303,6 @@
         <div class="hero-bg" aria-hidden="true"><img src="assets/farmers-hero.jpg" alt="" width="1600" height="1067" /></div>
         <div class="wrap hero-in">
           <div>
-            <img class="logo-big" src="assets/kua-logo.png" alt="Kua Farmers App logo — a white letter K with a leaf and a goat on deep green" />
             <span class="madefor">Made for farmers</span>
             <h1>Everything you need to manage your farm, all in <span class="gold">one place</span></h1>
             <p class="lede">Your animals, fish ponds, crops, money and sales — all kept in one simple app on your phone. No notebook to lose, no records to forget.</p>
@@ -298,9 +310,9 @@
               <a class="btn btn-gold" href="https://kuafarmersapp.com/app/">Open the app</a>
             </div>
             <div class="hero-points">
-              <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5 10 18 20 6" stroke="#D4AF37" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Free to start</span>
-              <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5 10 18 20 6" stroke="#D4AF37" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Opens in your browser — no download</span>
-              <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5 10 18 20 6" stroke="#D4AF37" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Works offline after first load</span>
+              <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5 10 18 20 6" stroke="#A8D8BD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Free to start</span>
+              <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5 10 18 20 6" stroke="#A8D8BD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Opens in your browser — no download</span>
+              <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5 10 18 20 6" stroke="#A8D8BD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Works offline after first load</span>
             </div>
           </div>
           <div class="phone-stage">
@@ -329,61 +341,61 @@
           <div class="features">
 
             <article class="feature">
-              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" stroke="#D4AF37" stroke-width="2"/><rect x="14" y="3" width="7" height="7" rx="1.5" stroke="#D4AF37" stroke-width="2"/><rect x="3" y="14" width="7" height="7" rx="1.5" stroke="#D4AF37" stroke-width="2"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 18h1.5" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/></svg></div>
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" stroke="#115740" stroke-width="2"/><rect x="14" y="3" width="7" height="7" rx="1.5" stroke="#115740" stroke-width="2"/><rect x="3" y="14" width="7" height="7" rx="1.5" stroke="#115740" stroke-width="2"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 18h1.5" stroke="#115740" stroke-width="2" stroke-linejoin="round"/></svg></div>
               <h3>One QR tag for every animal</h3>
               <p>Each animal gets its own QR tag. Scan it to see its full record — vaccination history, breeding and more — right there on your phone.</p>
             </article>
 
             <article class="feature">
-              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 15c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/><path d="M3 20c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/><path d="M7 9c2.5-3 6.5-3 9.5 0-1 1.8-2.6 2.7-4.7 2.7S8.2 10.8 7 9Z" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M16.5 9l2.5-1.8v3.6L16.5 9Z" fill="#D4AF37"/></svg></div>
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 15c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" stroke="#115740" stroke-width="2" stroke-linecap="round"/><path d="M3 20c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" stroke="#115740" stroke-width="2" stroke-linecap="round"/><path d="M7 9c2.5-3 6.5-3 9.5 0-1 1.8-2.6 2.7-4.7 2.7S8.2 10.8 7 9Z" stroke="#115740" stroke-width="2" stroke-linejoin="round"/><path d="M16.5 9l2.5-1.8v3.6L16.5 9Z" fill="#115740"/></svg></div>
               <h3>Fish ponds — catfish &amp; tilapia</h3>
               <p>Keep a record for every pond — stocking dates, the feeding log and the harvest window — so you always know when your fish are ready.</p>
             </article>
 
             <article class="feature">
-              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21v-8" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/><path d="M12 13c0-3.5-2.8-5.5-7-5.5 0 4.2 2.3 6.5 7 5.5Z" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M12 11c0-3 2.2-4.8 6-4.8 0 3.6-1.9 5.6-6 4.8Z" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M4 21h16" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21v-8" stroke="#115740" stroke-width="2" stroke-linecap="round"/><path d="M12 13c0-3.5-2.8-5.5-7-5.5 0 4.2 2.3 6.5 7 5.5Z" stroke="#115740" stroke-width="2" stroke-linejoin="round"/><path d="M12 11c0-3 2.2-4.8 6-4.8 0 3.6-1.9 5.6-6 4.8Z" stroke="#115740" stroke-width="2" stroke-linejoin="round"/><path d="M4 21h16" stroke="#115740" stroke-width="2" stroke-linecap="round"/></svg></div>
               <h3>Crop plots</h3>
               <p>Write down what you planted, where, and when. Follow each plot from planting day all the way to harvest.</p>
             </article>
 
             <article class="feature">
-              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3h12a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 0 1 2-2Z" transform="translate(-1 0)" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M8 8h7M8 12h7" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3h12a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 0 1 2-2Z" transform="translate(-1 0)" stroke="#115740" stroke-width="2" stroke-linejoin="round"/><path d="M8 8h7M8 12h7" stroke="#115740" stroke-width="2" stroke-linecap="round"/></svg></div>
               <h3>A simple cash book</h3>
               <p>Record money in and money out as it happens. No accounting knowledge is needed — simply write it down, and Kua keeps the records for you.</p>
             </article>
 
             <article class="feature">
-              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8l9-4 9 4v8l-9 4-9-4V8Z" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M3 8l9 4 9-4M12 12v8" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M17.5 3.5 21 6" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8l9-4 9 4v8l-9 4-9-4V8Z" stroke="#115740" stroke-width="2" stroke-linejoin="round"/><path d="M3 8l9 4 9-4M12 12v8" stroke="#115740" stroke-width="2" stroke-linejoin="round"/><path d="M17.5 3.5 21 6" stroke="#115740" stroke-width="2" stroke-linecap="round"/></svg></div>
               <h3>Stock &amp; inventory</h3>
               <p>Know what feed, medicine and supplies you have on hand — and get a low-stock alert before you run out.</p>
             </article>
 
             <article class="feature">
-              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.8 22 19 10h-6.5L13 2Z" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/></svg></div>
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.8 22 19 10h-6.5L13 2Z" stroke="#115740" stroke-width="2" stroke-linejoin="round"/></svg></div>
               <h3>One-tap sale</h3>
               <p>Sold an animal, a bag of maize or a crate of eggs? Record the sale with one tap and it goes straight into your money records.</p>
             </article>
 
             <article class="feature">
-              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 2h9l4 4v16H6V2Z" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M15 2v4h4" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M9 12h6M9 16h6" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 2h9l4 4v16H6V2Z" stroke="#115740" stroke-width="2" stroke-linejoin="round"/><path d="M15 2v4h4" stroke="#115740" stroke-width="2" stroke-linejoin="round"/><path d="M9 12h6M9 16h6" stroke="#115740" stroke-width="2" stroke-linecap="round"/></svg></div>
               <h3>Invoices &amp; receipts with your logo</h3>
               <p>Send your buyer a proper invoice or receipt with your own farm logo — professional-looking, and ready in seconds.</p>
             </article>
 
             <article class="feature">
-              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 13 6 9Z" stroke="#D4AF37" stroke-width="2" stroke-linejoin="round"/><path d="M10 19a2.2 2.2 0 0 0 4 0" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 13 6 9Z" stroke="#115740" stroke-width="2" stroke-linejoin="round"/><path d="M10 19a2.2 2.2 0 0 0 4 0" stroke="#115740" stroke-width="2" stroke-linecap="round"/></svg></div>
               <h3>Reminders that help</h3>
               <p>Kua reminds you when a vaccination is due, when it is feeding time, and when a harvest window is opening — so nothing slips by.</p>
             </article>
 
             <article class="feature">
-              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3.4" stroke="#D4AF37" stroke-width="2"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/><path d="M4 21.5h16" stroke="#D4AF37" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 4"/></svg></div>
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3.4" stroke="#115740" stroke-width="2"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" stroke="#115740" stroke-width="2" stroke-linecap="round"/><path d="M4 21.5h16" stroke="#115740" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 4"/></svg></div>
               <h3>Market prices and weather, first thing</h3>
               <p>Your home screen shows market prices and the weather, so you can plan your day and your selling before you leave home. Sample prices for now — live prices coming soon.</p>
             </article>
 
             <article class="feature">
-              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M2 20h20" stroke="#D4AF37" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <div class="icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M2 20h20" stroke="#115740" stroke-width="2" stroke-linecap="round"/></svg></div>
               <h3>Know your profit</h3>
               <p>One simple money screen shows what you have spent, what you have earned, and your profit — no guessing at the end of the season.</p>
             </article>
@@ -435,9 +447,9 @@
               <div class="plan-body">
                 <div class="per">Free forever — no payment needed</div>
                 <ul>
-                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Up to 15 animals, 1 poultry flock and 1 pond — no crop plots</li>
-                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything included — QR tags, ponds, cash book, stock, sales and invoices</li>
-                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Reminders, prices and weather on your home screen</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Up to 15 animals, 1 poultry flock and 1 pond — no crop plots</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything included — QR tags, ponds, cash book, stock, sales and invoices</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Reminders, prices and weather on your home screen</li>
               </ul>
                 <a class="btn btn-outline" href="https://kuafarmersapp.com/app/">Start farming free</a>
               </div>
@@ -450,9 +462,9 @@
               <div class="plan-body">
                 <div class="per">Per month — or $9.90 a year (save $1.98). Paid with PayPal; cancel anytime from your PayPal account</div>
                 <ul>
-                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Rabbits and poultry up to 50 birds and rabbits together, 1 pond, up to 5 acres of crops</li>
-                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything in Free — QR tags, ponds, crops, cash book, stock, sales and invoices</li>
-                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>For small poultry and rabbit farms — upgrade when you need it, cancel anytime</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Rabbits and poultry up to 50 birds and rabbits together, 1 pond, up to 5 acres of crops</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything in Free — QR tags, ponds, crops, cash book, stock, sales and invoices</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>For small poultry and rabbit farms — upgrade when you need it, cancel anytime</li>
               </ul>
                 <a class="btn btn-gold" href="https://kuafarmersapp.com/app/#upgrade">Open the app</a>
               </div>
@@ -465,9 +477,13 @@
               <div class="plan-body">
                 <div class="per">Per month — or $29.99 a year (save $5.89). Paid with PayPal; cancel anytime from your PayPal account</div>
                 <ul>
-                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Goats, sheep &amp; pigs up to 99 · rabbits &amp; poultry up to 499 · cattle up to 9 · ponds up to 4 · crops up to 20 acres</li>
-                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything in Free — QR tags, ponds, crops, cash book, stock, sales and invoices</li>
-                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>For farms growing past the free plan — upgrade when you need it, cancel anytime</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Goats, sheep &amp; pigs up to 99</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Rabbits &amp; poultry up to 499</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Cattle up to 9</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Ponds up to 4</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Crops up to 20 acres</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything in Free — QR tags, ponds, crops, cash book, stock, sales and invoices</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>For farms growing past the free plan — upgrade when you need it, cancel anytime</li>
               </ul>
                 <a class="btn btn-gold" href="https://kuafarmersapp.com/app/#upgrade">Open the app</a>
               </div>
@@ -480,9 +496,9 @@
               <div class="plan-body">
                 <div class="per">Per month — or $199.90 a year (save $39.98). Paid with PayPal; cancel anytime from your PayPal account</div>
                 <ul>
-                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Unlimited animals, ponds and acres</li>
-                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything in Farm — QR tags, ponds, crops, cash book, stock, sales and invoices</li>
-                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#a8841f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>For big farms: 500+ birds, 10+ cattle, 100+ goats, sheep &amp; pigs combined, 5+ ponds, or over 20 acres</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Unlimited animals, ponds and acres</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything in Farm — QR tags, ponds, crops, cash book, stock, sales and invoices</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 10 18 20 6" stroke="#115740" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>For big farms: 500+ birds, 10+ cattle, 100+ goats, sheep &amp; pigs combined, 5+ ponds, or over 20 acres</li>
               </ul>
                 <a class="btn btn-gold" href="https://kuafarmersapp.com/app/#upgrade">Open the app</a>
               </div>
@@ -544,7 +560,6 @@
           <p>Open now — launching in Ghana first. Set up your farm and keep every record from today onwards. It is free to start.</p>
           <div class="hero-cta">
             <a class="btn btn-gold" href="https://kuafarmersapp.com/app/">Open the app</a>
-            <a class="btn btn-white" href="https://kuafarmersapp.com/app/">Start farming</a>
           </div>
           <p class="wa-line">In Ghana? Our official Ghana contact is on WhatsApp — message us any time at <a href="https://wa.me/233243150433?text=Hello%20Kua%20Farmers%20App%2C%20I%20have%20a%20question%20about%20the%20app." target="_blank" rel="noopener">+233 24 315 0433</a></p>
           <p class="contact-line">Questions? Write to us at <a href="mailto:help@kuafarmersapp.com">help@kuafarmersapp.com</a></p>
