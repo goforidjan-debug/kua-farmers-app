@@ -219,8 +219,12 @@
       .plan-chev{flex:none;margin-left:auto;color:var(--green);transition:transform .2s ease;}
       .plan[open ] .plan-chev{transform:rotate(180deg);}
       .plan-body{display:flex;flex-direction:column;flex:1;padding-top:10px;}
-      .pay-note{margin-top:22px;max-width:68ch;background:var(--gold-soft);border:1px solid #eadfae;border-radius:var(--radius);padding:18px 22px;font-size:15.5px;color:#5c4a08;}
+      .pay-note{margin-top:22px;background:var(--gold-soft);border:1px solid #eadfae;border-radius:var(--radius);padding:8px 26px 12px;font-size:15.5px;color:#5c4a08;}
       .pay-note strong{color:var(--green);}
+      .pay-note .pay-row{display:grid;grid-template-columns:190px 1fr;gap:4px 20px;padding:13px 0;border-top:1px solid #e8dcb0;}
+      .pay-note .pay-row:first-child{border-top:0;}
+      .pay-note a{color:var(--green);font-weight:700;}
+      @media (max-width:700px){ .pay-note .pay-row{grid-template-columns:1fr;gap:2px;} }
       @media (max-width:1000px){ .plans{grid-template-columns:1fr 1fr;} }
       @media (max-width:700px){ .plans{grid-template-columns:1fr;} }
 
@@ -512,7 +516,10 @@
             </details>
           </div>
           <div class="pay-note">
-            <strong>Pay with PayPal.</strong> Small is $0.99 a month or $9.90 a year, Farm is $2.99 a month or $29.99 a year, and Commercial is $19.99 a month or $199.90 a year, all paid through PayPal. A farm pays the highest plan its animals, ponds and acres reach — a cattle farmer never pays the same as a rabbit farmer, a 5,000-bird poultry farm never pays the same as a 50-bird one, and a 25-acre crop farm never pays the same as a 2-acre one. Every plan starts with a 7-day free trial: choose your plan in the app, approve it with PayPal, and the trial begins. You're charged the monthly price after the trial unless you cancel in PayPal — you can cancel anytime from your PayPal account.
+            <div class="pay-row"><strong>Pay with PayPal</strong><span>Small is $0.99 a month or $9.90 a year, Farm is $2.99 a month or $29.99 a year, and Commercial is $19.99 a month or $199.90 a year, all paid through PayPal.</span></div>
+            <div class="pay-row"><strong>How much you pay</strong><span>A farm pays the highest plan its animals, ponds and acres reach — a cattle farmer never pays the same as a rabbit farmer, a 5,000-bird poultry farm never pays the same as a 50-bird one, and a 25-acre crop farm never pays the same as a 2-acre one.</span></div>
+            <div class="pay-row"><strong>7-day free trial</strong><span>Every plan starts with a 7-day free trial: choose your plan in the app, approve it with PayPal, and the trial begins. You're charged the monthly price after the trial unless you cancel in PayPal — you can cancel anytime from your PayPal account.</span></div>
+            <div class="pay-row"><strong>Paying from Ghana</strong><span>You don't need a US bank card. Top up a virtual USD Visa card with MTN MoMo — <a href="https://eversend.co/cards/virtual-dollar-card">Eversend</a> does this (about $1 to create the card) — then add the card to PayPal and pay. Eisy and Cardtonic offer virtual USD cards too. For larger direct payments, <a href="https://grey.co/send-money/ghana-to-united-states">Grey</a> sends USD from Ghana straight to a US bank account.</span></div>
           </div>
         </div>
       </section>
