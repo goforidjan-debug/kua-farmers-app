@@ -1456,6 +1456,224 @@ function reportShareText() {
   return lines.join('\n');
 }
 
+/* ---- Farm Analytics ----
+   Four sections, all computed live from the farmer's own records —
+   never invented. Money reuses reportData(); growth uses weightsSorted()
+   and latestWeight(); records and practices count what the animal
+   records actually hold. Empty states stay honest: no records, no
+   chart. */
+function lastSixMonths() {
+  var out = [];
+  var d = new Date();
+  var names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  for (var i = 5; i >= 0; i--) {
+    var m = new Date(d.getFullYear(), d.getMonth() - i, 1);
+    out.push({ key: m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0'), label: names[m.getMonth()] });
+  }
+  return out;
+}
+function analyticsMoney() {
+  var months = lastSixMonths();
+  var byMonth = [], incomeGroups = {}, expGroups = {}, earned = 0, spent = 0;
+  months.forEach(function (mo) {
+    var d = reportData(mo.key);
+    earned += d.earned; spent += d.spent;
+    byMonth.push({ label: mo.label, earned: d.earned, spent: d.spent, profit: d.profit });
+    d.income.forEach(function (g) { incomeGroups[g.label] = (incomeGroups[g.label] || 0) + g.amount; });
+    d.expenses.forEach(function (g) { expGroups[g.label] = (expGroups[g.label] || 0) + g.amount; });
+  });
+  return { months: byMonth, earned: earned, spent: spent, profit: earned - spent, income: topGroups(incomeGroups), expenses: topGroups(expGroups) };
+}
+function speciesLabel(s, n) {
+  var map = { Goat: ['goat', 'goats'], Sheep: ['sheep', 'sheep'], Cattle: ['head of cattle', 'cattle'], Pig: ['pig', 'pigs'], Rabbit: ['rabbit', 'rabbits'], Chicken: ['bird', 'birds'], Turkey: ['bird', 'birds'], Duck: ['bird', 'birds'], Pigeon: ['bird', 'birds'], Other: ['animal', 'animals'] };
+  var pair = map[s] || map.Other;
+  return n + ' ' + (n === 1 ? pair[0] : pair[1]);
+}
+function analyticsGrowth() {
+  var counts = {};
+  state.animals.forEach(function (a) { counts[a.species] = (counts[a.species] || 0) + animalCount(a); });
+  var gains = [], totalGain = 0, weighed = 0;
+  state.animals.forEach(function (a) {
+    var ws = weightsSorted(a);
+    if (ws.length) weighed++;
+    if (ws.length >= 2) {
+      var gain = Math.round((Number(ws[ws.length - 1].kg) - Number(ws[0].kg)) * 100) / 100;
+      totalGain += gain;
+      gains.push({ name: a.name, species: a.species, gain: gain });
+    }
+  });
+  gains.sort(function (x, y) { return y.gain - x.gain; });
+  return { counts: counts, totalGain: Math.round(totalGain * 100) / 100, weighed: weighed, gains: gains.slice(0, 5) };
+}
+function analyticsRecords() {
+  var n = state.animals.length, w = 0, d = 0, v = 0;
+  state.animals.forEach(function (a) {
+    if ((a.weights || []).length) w++;
+    if (a.dob) d++;
+    if ((a.vaccinations || []).length) v++;
+  });
+  if (!n) return { n: 0, score: null };
+  return {
+    n: n,
+    score: Math.round(((w + d + v) / (3 * n)) * 100),
+    weight: { pct: Math.round(w / n * 100), have: w },
+    dob: { pct: Math.round(d / n * 100), have: d },
+    vac: { pct: Math.round(v / n * 100), have: v }
+  };
+}
+function analyticsPractices() {
+  var n = state.animals.length, vac = 0, recent = 0;
+  var cutoff = Date.now() - 30 * 86400000;
+  state.animals.forEach(function (a) {
+    if ((a.vaccinations || []).length) vac++;
+    var lw = latestWeight(a);
+    if (lw && lw.date) {
+      var t = new Date(lw.date + 'T00:00:00').getTime();
+      if (!isNaN(t) && t >= cutoff) recent++;
+    }
+  });
+  if (!n) return { n: 0, vac: null, recent: null };
+  return { n: n, vac: { pct: Math.round(vac / n * 100), have: vac }, recent: { pct: Math.round(recent / n * 100), have: recent } };
+}
+function anBarChart(months) {
+  var max = 0;
+  months.forEach(function (m) { max = Math.max(max, m.earned, m.spent); });
+  if (!max) return '';
+  var W = 360, H = 150, padB = 22, padT = 18, groupW = W / months.length, barW = 12, gap = 3, y0 = H - padB;
+  var parts = ['<svg class="an-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Monthly income and expenses chart">'];
+  months.forEach(function (m, i) {
+    var cx = i * groupW + groupW / 2;
+    var hE = m.earned > 0 ? Math.max(2, (m.earned / max) * (H - padB - padT)) : 0;
+    var hS = m.spent > 0 ? Math.max(2, (m.spent / max) * (H - padB - padT)) : 0;
+    parts.push('<rect x="' + (cx - barW - gap) + '" y="' + (y0 - hE).toFixed(1) + '" width="' + barW + '" height="' + hE.toFixed(1) + '" rx="3" fill="#115740"/>');
+    parts.push('<rect x="' + (cx + gap) + '" y="' + (y0 - hS).toFixed(1) + '" width="' + barW + '" height="' + hS.toFixed(1) + '" rx="3" fill="#c0392b"/>');
+    parts.push('<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle" class="an-chart-label">' + m.label + '</text>');
+  });
+  parts.push('</svg>');
+  return parts.join('');
+}
+function anDonut(pct) {
+  var C = 2 * Math.PI * 54, off = C * (1 - pct / 100);
+  return '<svg class="an-donut" viewBox="0 0 140 140" role="img" aria-label="Records score ' + pct + ' percent">' +
+    '<circle cx="70" cy="70" r="54" fill="none" stroke="#e2ece1" stroke-width="14"/>' +
+    '<circle cx="70" cy="70" r="54" fill="none" stroke="#115740" stroke-width="14" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 70 70)"/>' +
+    '<text x="70" y="68" text-anchor="middle" class="an-donut-num">' + pct + '%</text>' +
+    '<text x="70" y="88" text-anchor="middle" class="an-donut-sub">complete</text></svg>';
+}
+function anSplitDonut(earned, spent) {
+  var total = earned + spent;
+  if (!total) return '';
+  var C = 2 * Math.PI * 54;
+  var eShare = earned / total, sShare = spent / total;
+  var donut = '<svg class="an-donut" viewBox="0 0 140 140" role="img" aria-label="Income versus expenses">' +
+    '<circle cx="70" cy="70" r="54" fill="none" stroke="#e2ece1" stroke-width="14"/>' +
+    '<circle cx="70" cy="70" r="54" fill="none" stroke="#115740" stroke-width="14" stroke-dasharray="' + (eShare * C).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 70 70)"/>' +
+    '<circle cx="70" cy="70" r="54" fill="none" stroke="#c0392b" stroke-width="14" stroke-dasharray="' + (sShare * C).toFixed(1) + ' ' + C.toFixed(1) + '" stroke-dashoffset="' + (-eShare * C).toFixed(1) + '" transform="rotate(-90 70 70)"/>' +
+    '</svg>';
+  var legend = '<ul class="an-split-legend">' +
+    '<li><i style="background:#115740"></i>Income<b>' + money(earned) + '</b></li>' +
+    '<li><i style="background:#c0392b"></i>Expenses<b>' + money(spent) + '</b></li></ul>';
+  return '<div class="an-split">' + donut + legend + '</div>';
+}
+function anMeter(label, pct, detail) {
+  return '<div class="an-meter-row"><div class="an-meter-head"><span>' + esc(label) + '</span><b>' + pct + '%</b></div>' +
+    '<div class="an-meter"><div class="an-meter-fill" style="width:' + pct + '%"></div></div>' +
+    (detail ? '<p class="an-meter-detail">' + esc(detail) + '</p>' : '') + '</div>';
+}
+function anCatRows(groups) {
+  if (!groups.length) return '<p class="an-empty">Nothing yet.</p>';
+  var max = 0;
+  groups.forEach(function (g) { max = Math.max(max, g.amount); });
+  return groups.map(function (g) {
+    var w = max ? Math.round(g.amount / max * 100) : 0;
+    return '<div class="an-cat-row"><span class="an-cat-label">' + esc(g.label) + '</span><span class="an-cat-bar"><span style="width:' + w + '%"></span></span><b class="an-cat-val">' + money(g.amount) + '</b></div>';
+  }).join('');
+}
+function renderAnalytics() {
+  var m = analyticsMoney(), g = analyticsGrowth(), r = analyticsRecords(), p = analyticsPractices();
+  var owed = totalOwed();
+  var html = '';
+  /* Top stat tiles (layout inspiration: the reference dashboard's
+     tiles row) — all live numbers from the farmer's records. */
+  html += '<div class="an-tiles">' +
+    '<div class="an-tile"><span class="an-tile-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 16c-1 0-2-1-2-2s1-2 2-2 2 1 2 2-1 2-2 2zm16 0c-1 0-2-1-2-2s1-2 2-2 2 1 2 2-1 2-2 2zM6 14l2-5h8l2 5M9 9V7m6 2V7M7 14v4m10-4v4M9 18h6"/></svg></span><div><div class="an-tile-value">' + totalHead() + '</div><div class="an-tile-label">Animals</div></div></div>' +
+    '<div class="an-tile"><span class="an-tile-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12c3-4 7-6 10-6 4 0 7 3 8 6-1 3-4 6-8 6-3 0-7-2-10-6zm10-2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></span><div><div class="an-tile-value">' + state.ponds.length + '</div><div class="an-tile-label">Fish ponds</div></div></div>' +
+    '<div class="an-tile"><span class="an-tile-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1-1.5-2-3-2s-3 .8-3 2 1 1.5 3 2 3 1 3 2-1.5 2-3 2-3-.8-3-2"/></svg></span><div><div class="an-tile-value">' + ((m.earned === 0 && m.spent === 0) ? '—' : money(m.profit)) + '</div><div class="an-tile-label">Profit · 6 months</div></div></div>' +
+    '<div class="an-tile"><span class="an-tile-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12l4 4L19 6"/></svg></span><div><div class="an-tile-value">' + (r.score === null ? '—' : r.score + '%') + '</div><div class="an-tile-label">Records complete</div></div></div></div>';
+  /* 1 — Money health */
+  html += '<div class="card"><div class="card-head"><p class="card-eyebrow">Money health</p></div>';
+  if (m.earned === 0 && m.spent === 0) {
+    html += '<p class="an-empty">No sales or expenses in the last 6 months. Record a sale or an expense and your money chart will appear here.</p>';
+  } else {
+    html += '<div class="an-kpi">' +
+      '<div class="an-kpi-cell"><div class="an-kpi-label">Earned</div><div class="an-kpi-value">' + money(m.earned) + '</div></div>' +
+      '<div class="an-kpi-cell"><div class="an-kpi-label">Spent</div><div class="an-kpi-value red">' + money(m.spent) + '</div></div>' +
+      '<div class="an-kpi-cell"><div class="an-kpi-label">Profit</div><div class="an-kpi-value' + (m.profit < 0 ? ' red' : '') + '">' + money(m.profit) + '</div></div></div>' +
+      '<p class="an-meter-detail">Last 6 months.</p>' +
+      anBarChart(m.months) +
+      '<p class="an-legend"><span><i style="background:#115740"></i>Income</span><span><i style="background:#c0392b"></i>Expenses</span></p>' +
+      '<p class="an-subhead">Where the money went</p>' + anSplitDonut(m.earned, m.spent) +
+      '<p class="an-subhead">Top income</p>' + anCatRows(m.income) +
+      '<p class="an-subhead">Top expenses</p>' + anCatRows(m.expenses);
+  }
+  if (owed > 0) html += '<p class="an-subhead">Owed to you</p><div class="kv"><span>Money buyers still owe</span><b>' + money(owed) + '</b></div>';
+  html += '</div>';
+  /* 2 — Growth */
+  html += '<div class="card"><div class="card-head"><p class="card-eyebrow">Growth</p></div>';
+  if (!state.animals.length) {
+    html += '<p class="an-empty">No animals yet. Add animals to see your herd and their weight gain here.</p>';
+  } else {
+    html += '<p class="an-subhead">Herd size</p>' + Object.keys(g.counts).map(function (s) {
+      return '<div class="kv"><span>' + esc(s) + '</span><b>' + speciesLabel(s, g.counts[s]) + '</b></div>';
+    }).join('');
+    html += '<p class="an-subhead">Weight gain</p>';
+    if (g.weighed === 0) {
+      html += '<p class="an-empty">No weights recorded yet. Weigh your animals and their growth will show here.</p>';
+    } else {
+      html += '<div class="kv"><span>Total gain</span><b>' + (g.totalGain > 0 ? '+' : '') + fmtKg(g.totalGain) + ' kg</b></div>' +
+        '<div class="kv"><span>Animals weighed</span><b>' + g.weighed + ' of ' + state.animals.length + '</b></div>';
+      if (g.gains.length) {
+        html += '<p class="an-subhead">Biggest gains</p>' + g.gains.map(function (x) {
+          return '<div class="kv"><span>' + esc(x.name) + ' (' + esc(x.species) + ')</span><b>' + (x.gain > 0 ? '+' : '') + fmtKg(x.gain) + ' kg</b></div>';
+        }).join('');
+      }
+    }
+  }
+  html += '</div>';
+  /* 3 — Records */
+  html += '<div class="card"><div class="card-head"><p class="card-eyebrow">Records</p></div>';
+  if (r.score === null) {
+    html += '<p class="an-empty">No animals yet. Add animals and keep their weight, birth date and vaccinations here — this score shows how complete your records are.</p>';
+  } else {
+    html += '<div class="an-donut-wrap">' + anDonut(r.score) + '<p class="an-donut-note">Your records are ' + r.score + '% complete. The fuller your records, the better your farm decisions.</p></div>' +
+      anMeter('Weight recorded', r.weight.pct, r.weight.have + ' of ' + r.n + ' animals have a weight') +
+      anMeter('Date of birth recorded', r.dob.pct, r.dob.have + ' of ' + r.n + ' animals have a birth date') +
+      anMeter('Vaccinations recorded', r.vac.pct, r.vac.have + ' of ' + r.n + ' animals have a vaccination');
+  }
+  html += '</div>';
+  /* 4 — Good practices */
+  html += '<div class="card"><div class="card-head"><p class="card-eyebrow">Good practices</p></div>';
+  if (p.vac === null) {
+    html += '<p class="an-empty">No animals yet. Vaccination and weighing habits will show here once you have animals.</p>';
+  } else {
+    html += anMeter('Vaccination coverage', p.vac.pct, p.vac.have + ' of ' + p.n + ' animals have at least one vaccination') +
+      anMeter('Weighed in the last 30 days', p.recent.pct, p.recent.have + ' of ' + p.n + ' animals weighed recently');
+  }
+  html += '</div>';
+  $('analyticsBody').innerHTML = html;
+}
+function openAnalytics() {
+  renderAnalytics();
+  var pg = $('analyticsPage');
+  if (pg) pg.hidden = false;
+  window.scrollTo(0, 0);
+}
+function hideAnalyticsPage() {
+  var pg = $('analyticsPage');
+  if (pg) pg.hidden = true;
+  document.body.style.overflow = '';
+}
+
 /* ---- sheets ---- */
 var openSheetId = null;
 function openSheet(id) {
@@ -1650,6 +1868,8 @@ function showTab(name) {
   if ((name === 'records' || name === 'stock' || name === 'money') && isOverPlanLimit()) return;
   var adp = $('animalDetailPage');
   if (adp) adp.hidden = true;
+  var anp = $('analyticsPage');
+  if (anp) anp.hidden = true;
   document.body.style.overflow = '';
   currentTab = name;
   currentDetail = null; /* switching tabs leaves any open detail */
@@ -3987,6 +4207,11 @@ function wireButtons() {
     hideAnimalDetailPage();
     showTab('records');
     showRec('animals');
+  });
+  $('openAnalyticsBtn').addEventListener('click', openAnalytics);
+  $('analyticsBack').addEventListener('click', function () {
+    hideAnalyticsPage();
+    showTab('home');
   });
   $('addReminderBtn').addEventListener('click', function () {
     $('reminderText').value = '';

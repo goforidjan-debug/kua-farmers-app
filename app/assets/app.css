@@ -649,3 +649,50 @@ a.settings-row { text-decoration: none; }
 .inv-table th { color: var(--green); }
 .inv-total-row td { font-weight: 800; font-size: 1.1rem; }
 .paid-stamp { display: inline-block; border: 2px solid var(--green); color: var(--green); border-radius: 8px; padding: 4px 12px; font-weight: 800; letter-spacing: .08em; }
+
+/* ---- Farm Analytics (app page + website showcase share these shapes) ----
+   Hand-rolled SVG bars, donut and CSS meters — no chart library, no CDN,
+   so the page works fully offline. Green and gold, same card language
+   as the rest of the app. */
+.an-kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+.an-kpi-cell { background: var(--green-50); border: 1px solid var(--line); border-radius: 14px; padding: 12px 8px; text-align: center; }
+.an-kpi-label { font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.an-kpi-value { font-size: 1rem; font-weight: 800; color: var(--green); margin-top: 3px; overflow-wrap: anywhere; }
+.an-kpi-value.red { color: var(--red); }
+.an-chart { width: 100%; height: auto; display: block; margin: 6px 0 2px; }
+.an-chart-label { font-size: 11px; fill: var(--muted); font-weight: 700; }
+.an-legend { display: flex; gap: 18px; font-size: .85rem; color: var(--muted); margin: 4px 0 10px; }
+.an-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.an-subhead { font-weight: 800; color: var(--green); margin: 14px 0 4px; font-size: .95rem; }
+.an-cat-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px 78px; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: .95rem; }
+.an-cat-row:last-child { border-bottom: 0; }
+.an-cat-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.an-cat-bar { height: 8px; background: var(--green-50); border-radius: 999px; overflow: hidden; }
+.an-cat-bar span { display: block; height: 100%; background: var(--gold-grad); border-radius: 999px; }
+.an-cat-val { text-align: right; color: var(--green); font-weight: 800; white-space: nowrap; }
+.an-donut-wrap { display: flex; align-items: center; gap: 16px; margin: 6px 0 2px; }
+.an-donut { width: 128px; height: 128px; flex: none; }
+.an-donut-num { font-size: 26px; font-weight: 800; fill: var(--green); }
+.an-donut-sub { font-size: 12px; fill: var(--muted); font-weight: 700; }
+.an-donut-note { color: var(--muted); font-size: .95rem; margin: 0; }
+.an-meter-row { margin: 12px 0; }
+.an-meter-head { display: flex; justify-content: space-between; gap: 10px; font-size: .95rem; }
+.an-meter-head b { color: var(--green); white-space: nowrap; }
+.an-meter { height: 9px; background: var(--green-50); border-radius: 999px; overflow: hidden; margin-top: 5px; }
+.an-meter-fill { height: 100%; background: var(--green-grad-btn); border-radius: 999px; }
+.an-meter-detail { font-size: .85rem; color: var(--muted); margin: 4px 0 0; }
+.an-empty { color: var(--muted); margin: 4px 0; }
+
+/* ---- Analytics KPI tiles + split donut (layout inspiration: Godwin's
+   FarmCloud reference — top stat tiles and a donut with a legend) ---- */
+.an-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.an-tile { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); display: flex; align-items: center; gap: 12px; }
+.an-tile-ico { width: 40px; height: 40px; flex: none; border-radius: 12px; background: var(--green-grad); display: flex; align-items: center; justify-content: center; }
+.an-tile-ico svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.an-tile-value { font-size: 1.15rem; font-weight: 800; color: var(--green); overflow-wrap: anywhere; }
+.an-tile-label { font-size: .8rem; color: var(--muted); font-weight: 700; }
+.an-split { display: flex; align-items: center; gap: 16px; margin: 6px 0 2px; }
+.an-split-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: .95rem; flex: 1; }
+.an-split-legend li { display: flex; align-items: center; gap: 8px; }
+.an-split-legend i { width: 12px; height: 12px; border-radius: 4px; flex: none; }
+.an-split-legend b { margin-left: auto; color: var(--green); white-space: nowrap; }
