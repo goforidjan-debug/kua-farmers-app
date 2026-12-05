@@ -381,7 +381,91 @@ var MARKET_CHIP = {
 var WEATHER_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
 var WEATHER_CACHE_MS = 3 * 60 * 60 * 1000;
 var WEATHER_RETRY_MS = 10 * 60 * 1000;
+var WEATHER_REFRESH_MS = 15 * 60 * 1000; /* live auto-refresh while the app is open */
+var WEATHER_NEAR_KM = 50; /* "Near <town>" only if a listed town is within this distance */
 var weatherState = { key: '', entry: null, fetching: false, failedAt: 0 };
+
+/* ---- "Use my location": tap-only, in-memory only. The coordinates are
+   never saved (no localStorage, no state) and are sent only to the MET
+   Norway forecast request for that one fetch. The region/town picker
+   stays the default — location is an extra way to get the forecast. ---- */
+var locForecast = null; /* { lat, lon, label } while a location forecast is showing */
+function haversineKm(lat1, lon1, lat2, lon2) {
+  var R = 6371;
+  var dLa = (lat2 - lat1) * Math.PI / 180, dLo = (lon2 - lon1) * Math.PI / 180;
+  var a = Math.sin(dLa / 2) * Math.sin(dLa / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLo / 2) * Math.sin(dLo / 2);
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+/* Nearest listed town in the farmer's country, for labelling a
+   location forecast ("Near Accra"). Ghana uses its regions; other
+   countries use their flat town lists. */
+function nearestTown(lat, lon) {
+  var code = state.profile.country || 'GHA';
+  var towns = [];
+  if (code === 'GHA') {
+    GHANA_REGIONS.forEach(function (r) {
+      r.towns.forEach(function (t) { towns.push({ name: t.name, region: r.name, lat: t.lat, lon: t.lon }); });
+    });
+  } else {
+    (COUNTRY_CITIES[code] || []).forEach(function (t) { towns.push({ name: t.name, region: '', lat: t.lat, lon: t.lon }); });
+  }
+  var best = null, bestD = Infinity;
+  towns.forEach(function (t) {
+    var d = haversineKm(lat, lon, t.lat, t.lon);
+    if (d < bestD) { bestD = d; best = t; }
+  });
+  return best ? { town: best, km: bestD } : null;
+}
+/* Where the forecast on screen comes from: the location point while
+   one is active, else the farmer's picked town. Location forecasts are
+   never cached on the device (cache: false) — the coordinates must not
+   be stored, and a cache key would hold them. */
+function weatherSource() {
+  var c = country();
+  if (locForecast) {
+    return {
+      town: { name: locForecast.label, region: '', lat: locForecast.lat, lon: locForecast.lon },
+      key: 'loc:' + locForecast.lat.toFixed(2) + ':' + locForecast.lon.toFixed(2),
+      cache: false
+    };
+  }
+  var town = profileTown();
+  return { town: town, key: weatherCacheKeyFor(c.code, town), cache: true };
+}
+function setLocNote(msg) {
+  var el = $('weatherLocNote');
+  if (!el) return;
+  if (msg) { el.textContent = msg; el.hidden = false; } else { el.hidden = true; el.textContent = ''; }
+}
+/* Tap-only: the phone's location is read once, here, and nowhere else
+   — never on page load, never in the background, never repeatedly. */
+function useMyLocation() {
+  var btn = $('weatherLocBtn');
+  if (!navigator.geolocation) {
+    setLocNote('Location is not available on this phone — pick your town in your profile instead.');
+    return;
+  }
+  if (btn) btn.disabled = true;
+  setLocNote('Getting your location…');
+  navigator.geolocation.getCurrentPosition(function (pos) {
+    if (btn) btn.disabled = false;
+    /* MET Norway rejects 5+ decimals; 4 is plenty for a forecast. */
+    var lat = Math.round(pos.coords.latitude * 10000) / 10000;
+    var lon = Math.round(pos.coords.longitude * 10000) / 10000;
+    var near = nearestTown(lat, lon);
+    var label = (near && near.km <= WEATHER_NEAR_KM) ? 'Near ' + near.town.name : 'Your location';
+    locForecast = { lat: lat, lon: lon, label: label };
+    setLocNote('');
+    renderWeather();
+    refreshWeatherLive(); /* fetch straight away for the new point */
+  }, function (err) {
+    if (btn) btn.disabled = false;
+    if (err && err.code === 1) setLocNote('Location is off — pick your town in your profile instead.');
+    else setLocNote('Could not get your location — pick your town in your profile instead.');
+  }, { timeout: 10000, maximumAge: 0 });
+}
 
 function loadCachedWeather(key) {
   try {
@@ -502,6 +586,31 @@ function deriveWeather(json, now) {
     s.label = d === 1 ? 'Tomorrow' : date.toLocaleDateString('en-GB', { weekday: 'short' });
     days.push(s);
   }
+  /* Next hours for the hourly strip: the hourly entries from now on —
+     hour, temperature, rain in mm for that hour, condition. Only hourly
+     steps are used: stop at the first gap over 70 minutes, which is
+     where MET switches to 6-hour steps further out. */
+  var hours = [];
+  var lastHourT = null;
+  for (var h = 0; h < series.length && hours.length < 12; h++) {
+    var ht = new Date(series[h].time);
+    if (ht < now) continue;
+    if (lastHourT && (ht - lastHourT) > 70 * 60 * 1000) break;
+    var hdet = (series[h].data && series[h].data.instant && series[h].data.instant.details) || {};
+    if (typeof hdet.air_temperature !== 'number') continue;
+    var hn1 = series[h].data && series[h].data.next_1_hours;
+    var hrain = (hn1 && hn1.details && typeof hn1.details.precipitation_amount === 'number')
+      ? hn1.details.precipitation_amount : null;
+    var hsym = (hn1 && hn1.summary && hn1.summary.symbol_code) ||
+      (series[h].data && series[h].data.next_6_hours && series[h].data.next_6_hours.summary && series[h].data.next_6_hours.summary.symbol_code);
+    hours.push({
+      label: ht.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+      temp: hdet.air_temperature,
+      rain: hrain,
+      cond: symbolLabel(hsym)
+    });
+    lastHourT = ht;
+  }
   return {
     today: {
       temp: (typeof curDet.air_temperature === 'number') ? curDet.air_temperature : todaySum.high,
@@ -512,28 +621,19 @@ function deriveWeather(json, now) {
       high: todaySum.high,
       low: todaySum.low
     },
-    days: days
+    days: days,
+    hours: hours
   };
 }
 /* __KUA_WEATHER_DERIVE_END__ */
 
-/* Short condition labels for the narrow 3-day forecast tiles — the full
-   label still shows on the today row. Same meaning, fewer words. */
-var SYMBOL_LABELS_SHORT = {
-  'Light rain showers': 'Light rain', 'Rain showers': 'Rain', 'Heavy rain showers': 'Heavy rain',
-  'Light snow showers': 'Light snow', 'Snow showers': 'Snow', 'Heavy snow showers': 'Heavy snow',
-  'Light sleet showers': 'Light sleet', 'Sleet showers': 'Sleet', 'Heavy sleet showers': 'Heavy sleet',
-  'Rain showers and thunder': 'Thunder', 'Heavy rain and thunder': 'Thunder',
-  'Light rain and thunder': 'Thunder', 'Rain and thunder': 'Thunder'
-};
-function shortCond(label) { return SYMBOL_LABELS_SHORT[label] || label; }
-
 /* ---- weather icons: inline SVG only, never emoji. The icon must match
    the condition words next to it — the old static rain cloud showed rain
-   even on a clear day. Same gold colour and 44px size as before (the
-   .weather-ico CSS strokes whatever SVG sits inside it). Mapped from the
-   condition label so live, cached and sample weather all get the right
-   icon. Order matters: thunder/snow/rain are checked before cloud. ---- */
+   even on a clear day. Pale green strokes (Dec 5 — Godwin: "not that
+   blue" / "pale green will work"); .weather-ico CSS colours whatever
+   SVG sits inside it. Mapped from the condition label so live, cached
+   and sample weather all get the right icon. Order matters:
+   thunder/snow/rain are checked before cloud. ---- */
 var WEATHER_ICON_SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 var WEATHER_ICON_PARTLY = '<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><path d="M8 2.5v1.5M2.5 8h1.5M4.1 4.1l1.1 1.1M11.9 4.1l-1.1 1.1"/><path d="M8 19h10a3 3 0 0 0 .6-5.9 4.4 4.4 0 0 0-8.5-.9A3.2 3.2 0 0 0 8 19z"/></svg>';
 var WEATHER_ICON_CLOUD = '<svg viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 1 5 5c2 .5 3 2 3 4a4 4 0 0 1-4 4H8a4 4 0 0 1-3-6.5A5 5 0 0 1 12 3z"/></svg>';
@@ -558,10 +658,31 @@ function setWeatherIcon(cond) {
   var el = $('weatherIco');
   if (el) el.innerHTML = weatherIconFor(cond);
 }
+/* ---- stats row under the card (reference layout): rain in mm, humidity,
+   wind — real MET Norway values only, never a % rain chance. A dash
+   stands in where a value does not exist (sample weather has no rain
+   or humidity). Tiny black one-word labels under the values
+   (Dec 5 — Godwin: keep it simple). ---- */
+var WEATHER_STAT_RAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a5 5 0 0 1 5 5c2 .5 3 2 3 4a4 4 0 0 1-4 4H8a4 4 0 0 1-3-6.5A5 5 0 0 1 12 3z"/><path d="M8 18l-1 2m6-2l-1 2m6-2l-1 2"/></svg>';
+var WEATHER_STAT_HUM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>';
+var WEATHER_STAT_WIND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h9a3 3 0 1 0-3-3M3 12h13a3 3 0 1 1-3 3M3 16h7"/></svg>';
+function weatherStatHtml(icon, val, label) {
+  return '<div class="weather-stat"><div class="weather-stat-top">' + icon +
+    '<span class="weather-stat-val">' + esc(val) + '</span></div>' +
+    '<p class="weather-stat-label">' + esc(label) + '</p></div>';
+}
+function weatherStatsHtml(t) {
+  var rain = (typeof t.rain === 'number') ? t.rain.toFixed(1) + ' mm' : '—';
+  var hum = (typeof t.humidity === 'number') ? Math.round(t.humidity) + '%' : '—';
+  var wind = (typeof t.windKmh === 'number') ? Math.round(t.windKmh) + ' km/h' : '—';
+  return weatherStatHtml(WEATHER_STAT_RAIN, rain, 'Rain') +
+    weatherStatHtml(WEATHER_STAT_HUM, hum, 'Humidity') +
+    weatherStatHtml(WEATHER_STAT_WIND, wind, 'Wind');
+}
 
-function fetchWeather(key, town) {
+function fetchWeather(key, town, useCache) {
   if (!town || typeof town.lat !== 'number') return Promise.resolve(null);
-  var cached = loadCachedWeather(key);
+  var cached = useCache === false ? null : loadCachedWeather(key);
   if (!navigator.onLine) return Promise.resolve(cached);
   var url = WEATHER_URL + '?lat=' + town.lat + '&lon=' + town.lon;
   return fetch(url).then(function (r) {
@@ -570,17 +691,17 @@ function fetchWeather(key, town) {
   }).then(function (json) {
     if (!json || !json.properties || !json.properties.timeseries) throw new Error('weather bad data');
     var entry = { fetchedAt: Date.now(), data: json };
-    saveCachedWeather(key, json);
+    if (useCache !== false) saveCachedWeather(key, json);
     return entry;
   }).catch(function () { return cached; });
 }
-function maybeFetchWeather(key, town) {
+function maybeFetchWeather(key, town, useCache) {
   if (weatherState.fetching) return;
   var entry = weatherState.entry;
   if (entry && entry.fetchedAt && (Date.now() - entry.fetchedAt) < WEATHER_CACHE_MS) return;
   if (weatherState.failedAt && (Date.now() - weatherState.failedAt) < WEATHER_RETRY_MS) return;
   weatherState.fetching = true;
-  fetchWeather(key, town).then(function (fresh) {
+  fetchWeather(key, town, useCache).then(function (fresh) {
     weatherState.fetching = false;
     if (!fresh) { weatherState.failedAt = Date.now(); return; }
     weatherState.failedAt = 0;
@@ -590,30 +711,94 @@ function maybeFetchWeather(key, town) {
     }
   });
 }
-function fmtUpdated(ts) {
+/* Live refresh: re-fetch the forecast for whatever is on screen now
+   (picked town or location point), ignoring the 3-hour cache — this is
+   what the 15-minute timer and the return-to-foreground check call.
+   If a location forecast cannot load, fall back to the picked town
+   instead of leaving the card stuck. */
+function refreshWeatherLive() {
+  if (weatherState.fetching) return;
+  var src = weatherSource();
+  if (!src || !src.town || typeof src.town.lat !== 'number') return;
+  weatherState.fetching = true;
+  fetchWeather(src.key, src.town, src.cache).then(function (fresh) {
+    weatherState.fetching = false;
+    if (!fresh) {
+      weatherState.failedAt = Date.now();
+      if (locForecast) {
+        locForecast = null;
+        setLocNote('Could not load the forecast for your location — showing your town instead.');
+        weatherState.key = '';
+        renderWeather();
+      }
+      return;
+    }
+    weatherState.failedAt = 0;
+    if (weatherState.key === src.key) {
+      weatherState.entry = fresh;
+      renderWeather();
+    }
+  });
+}
+var weatherTimersStarted = false;
+function startWeatherTimers() {
+  if (weatherTimersStarted) return;
+  weatherTimersStarted = true;
+  setInterval(function () { if (!document.hidden) refreshWeatherLive(); }, WEATHER_REFRESH_MS);
+  setInterval(tickWeatherUpdated, 60000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    tickWeatherUpdated();
+    var last = weatherState.entry && weatherState.entry.fetchedAt;
+    if (!last || (Date.now() - last) > WEATHER_REFRESH_MS) refreshWeatherLive();
+  });
+}
+/* "Updated 3 min ago" — the tiny line under the card that shows the
+   forecast is current. Older than an hour it shows the clock time
+   instead. Kept tiny and black (Dec 5 — Godwin: keep it simple, the
+   LIVE badge plus this small line). */
+function fmtUpdatedRel(ts) {
+  var mins = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (mins < 1) return 'Updated just now';
+  if (mins < 60) return 'Updated ' + mins + ' min ago';
   var d = new Date(ts);
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ', ' +
-    d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return 'Updated ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+function tickWeatherUpdated() {
+  var el = $('weatherUpdated');
+  if (!el || el.hidden) return;
+  if (weatherState.entry && weatherState.entry.fetchedAt) el.textContent = fmtUpdatedRel(weatherState.entry.fetchedAt);
+}
+/* Condition visuals for the card, matched the same way as the icon —
+   rain, thunder, snow, fog, haze, partly, cloud, clear. */
+function weatherFxClass(cond) {
+  var c = String(cond || '').toLowerCase();
+  if (/thunder/.test(c)) return 'fx-thunder';
+  if (/snow|sleet/.test(c)) return 'fx-snow';
+  if (/rain|shower/.test(c)) return 'fx-rain';
+  if (/fog/.test(c)) return 'fx-fog';
+  if (/haze|hazy/.test(c)) return 'fx-haze';
+  if (/partly|intervals/.test(c)) return 'fx-partly';
+  if (/cloudy|cloud/.test(c)) return 'fx-cloud';
+  if (/clear|sunny|fair/.test(c)) return 'fx-sun';
+  return '';
+}
+function setWeatherFx(cond) {
+  var el = $('weatherFx');
+  if (el) el.className = 'weather-fx' + (weatherFxClass(cond) ? ' ' + weatherFxClass(cond) : '');
 }
 function renderWeatherLive(town, live, fetchedAt) {
   var t = live.today;
   $('weatherPlace').textContent = town.name + ' · ' + country().name;
-  $('weatherDate').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   $('weatherTemp').textContent = Math.round(t.temp) + '°C';
   $('weatherCond').textContent = t.cond;
   setWeatherIcon(t.cond);
-  var chips = ['Rain · ' + t.rain.toFixed(1) + ' mm today'];
-  if (t.windKmh !== null) chips.push('Wind · ' + Math.round(t.windKmh) + ' km/h');
-  if (t.humidity !== null) chips.push('Humidity · ' + Math.round(t.humidity) + '%');
-  $('weatherChips').innerHTML = chips.map(function (c) { return '<span class="weather-chip">' + esc(c) + '</span>'; }).join('');
-  $('weatherForecast').innerHTML = live.days.map(function (d) {
-    return '<div class="weather-day"><p class="weather-day-name">' + esc(d.label) + '</p>' +
-      '<p class="weather-day-temp">' + Math.round(d.high) + '° / ' + Math.round(d.low) + '°</p>' +
-      '<p class="weather-day-rain">' + d.rain.toFixed(1) + ' mm</p>' +
-      '<p class="weather-day-cond">' + esc(shortCond(d.cond)) + '</p></div>';
-  }).join('');
-  $('weatherForecast').hidden = false;
-  $('weatherUpdated').textContent = 'Last updated ' + fmtUpdated(fetchedAt);
+  setWeatherFx(t.cond);
+  $('weatherLive').hidden = false;
+  $('weatherHilo').textContent = (typeof t.high === 'number' && typeof t.low === 'number')
+    ? Math.round(t.high) + '°/' + Math.round(t.low) + '°' : '';
+  $('weatherStats').innerHTML = weatherStatsHtml(t);
+  $('weatherUpdated').textContent = fmtUpdatedRel(fetchedAt);
   $('weatherUpdated').hidden = false;
   $('weatherCredit').hidden = false;
   $('weatherSampleNote').hidden = true;
@@ -621,24 +806,25 @@ function renderWeatherLive(town, live, fetchedAt) {
 function renderWeatherSample(town, code) {
   var w = SAMPLE_WEATHER[code] || SAMPLE_WEATHER.GHA;
   $('weatherPlace').textContent = town.name + ' · ' + country().name;
-  $('weatherDate').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   $('weatherTemp').textContent = w.temp + '°C';
   $('weatherCond').textContent = w.cond;
   setWeatherIcon(w.cond);
-  $('weatherChips').innerHTML = '<span class="weather-chip">Wind · ' + w.wind + ' km/h</span>';
-  $('weatherForecast').hidden = true;
-  $('weatherForecast').innerHTML = '';
+  setWeatherFx(w.cond);
+  $('weatherLive').hidden = true;
+  $('weatherHilo').textContent = '';
+  $('weatherStats').innerHTML = weatherStatsHtml({ rain: null, humidity: null, windKmh: w.wind });
   $('weatherUpdated').hidden = true;
   $('weatherCredit').hidden = true;
   $('weatherSampleNote').hidden = false;
 }
 function renderWeather() {
   var c = country();
-  var town = profileTown();
-  var key = weatherCacheKeyFor(c.code, town);
+  var src = weatherSource();
+  var town = src.town;
+  var key = src.key;
   if (weatherState.key !== key) {
     weatherState.key = key;
-    weatherState.entry = loadCachedWeather(key);
+    weatherState.entry = src.cache ? loadCachedWeather(key) : null;
     weatherState.fetching = false;
     weatherState.failedAt = 0;
   }
@@ -651,7 +837,7 @@ function renderWeather() {
   } else {
     renderWeatherSample(town, c.code);
   }
-  maybeFetchWeather(key, town);
+  maybeFetchWeather(key, town, src.cache);
 }
 
 /* ---- state ---- */
@@ -1661,6 +1847,7 @@ function renderHome() {
   $('hdrName').textContent = state.profile.name || 'farmer';
   var c = country();
   renderWeather();
+  startWeatherTimers(); /* 15-minute live refresh + return-to-foreground check */
   var p = SAMPLE_PRICES[c.code] || SAMPLE_PRICES.GHA;
   $('priceList').innerHTML =
     '<div class="price-row"><span class="price-name">Maize</span><span class="price-val">' + money(p.maize[0]) + ' <span class="price-unit">/ ' + esc(p.maize[1]) + '</span></span></div>' +
@@ -3597,6 +3784,9 @@ function wireForms() {
     state.profile.country = ccode;
     state.profile.region = ccode === 'GHA' ? $('peRegion').value : '';
     state.profile.town = $('peTown').value;
+    /* Picking a town takes the card back to the town forecast. */
+    locForecast = null;
+    setLocNote('');
     if (window._peLogoData) state.profile.logo = window._peLogoData;
     save(); closeSheets(); render();
     toast('Profile saved.');
@@ -3792,6 +3982,7 @@ function wireButtons() {
     b.addEventListener('click', function () { showRec(b.getAttribute('data-rec')); });
   });
   $('hdrAvatar').addEventListener('click', function () { showTab('profile'); });
+  if ($('weatherLocBtn')) $('weatherLocBtn').addEventListener('click', useMyLocation);
   $('animalDetailBack').addEventListener('click', function () {
     hideAnimalDetailPage();
     showTab('records');
