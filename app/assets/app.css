@@ -474,6 +474,29 @@ a.settings-row { text-decoration: none; }
    drop-down reuses the tier-row pattern, so it matches the
    pricing tiers exactly. */
 .show-more { margin-top: 10px; }
+/* ---- Paged navigation on long lists (My Farm, Money, Stock) ----
+   Godwin's rule (Dec 5): the same navigation as the blog — round
+   white 3D floating < > buttons with a page indicator — instead of
+   a "Show more" that stretches the page. The white 3D arrow is the
+   one exception to the app's flat-buttons rule. Below the list,
+   centred, the arrows flanking the page indicator, like the blog
+   on mobile. */
+.page-nav{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:18px;}
+.page-mid{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:110px;}
+.page-label{font-weight:700;font-size:15px;color:var(--muted);text-align:center;white-space:nowrap;}
+.page-dots{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;max-width:220px;}
+.page-dot{width:12px;height:12px;padding:0;border-radius:50%;border:0;cursor:pointer;background:#cfe0d5;transition:background .15s ease,transform .15s ease;}
+.page-dot:hover{background:var(--green);}
+.page-dot.is-active{background:var(--green);transform:scale(1.25);}
+.page-dot:focus-visible{outline:3px solid var(--gold);outline-offset:2px;}
+.page-arrow{width:56px;height:56px;flex:none;border-radius:50%;border:0;cursor:pointer;background:#fff;color:var(--green-dark);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(9,43,29,.28),0 2px 6px rgba(9,43,29,.18);transition:transform .15s ease,box-shadow .15s ease,opacity .15s ease;}
+.page-arrow:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 24px rgba(9,43,29,.32),0 3px 8px rgba(9,43,29,.2);}
+.page-arrow:active:not(:disabled){transform:translateY(0);box-shadow:0 4px 12px rgba(9,43,29,.25);}
+.page-arrow:focus-visible{outline:3px solid var(--gold);outline-offset:3px;}
+.page-arrow:disabled{opacity:.35;cursor:default;box-shadow:0 2px 6px rgba(9,43,29,.12);}
+.page-arrow svg{flex:none;}
+/* Keep the list top clear of the sticky header when paging scrolls it into view. */
+#animalList,#stockList,#cashList{scroll-margin-top:84px;}
 #debtorsSettled .tier-row { margin-top: 12px; }
 .invoice-total { font-size: 1.1rem; color: var(--green); }
 .kv { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }

@@ -5,7 +5,7 @@
    so records, stock and the cash book never need a connection.
    Cache-first with background refresh: serve from cache, then fetch the
    network copy and update the cache for next time. */
-var CACHE = 'kua-farmers-app-v21';
+var CACHE = 'kua-farmers-app-v22';
 var SHELL = [
   './',
   './index.html',

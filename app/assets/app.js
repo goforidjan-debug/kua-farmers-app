@@ -1722,7 +1722,7 @@ function renderHome() {
   $('tileStockSub').textContent = state.stock.length ? lowCount + (lowCount === 1 ? ' running low' : ' running low') : 'No items yet';
 }
 
-/* ---- "Show more" on long lists (Money, Stock, My Farm) ----
+/* ---- "Show more" on long lists (ponds, plots, invoices) ----
    Each long list shows its first 10 rows, with a quiet "Show more"
    button revealing 10 more per tap. Nothing is deleted or reordered
    — the full list is always a tap or two away. The counts are
@@ -1739,6 +1739,50 @@ function showMoreHtml(key, total) {
   return '<button class="btn btn-ghost btn-block show-more" type="button" data-show-more="' + key + '">Show more (' + (total - shown) + ' more)</button>';
 }
 
+/* ---- Paged navigation on long lists (My Farm, Money, Stock) ----
+   Godwin's rule (Dec 5): any list that makes scrolling longer gets
+   the same navigation as the blog — round white 3D floating < >
+   buttons with a page indicator — instead of a "Show more" that
+   stretches the page. 10 items per page, matching the old "latest
+   10" convention. NO auto-shuffle here (blog only): records stay
+   in their order as today — paging only changes which slice is
+   visible. Page numbers are view-only (kept in memory while the
+   app is open, never saved); they clamp safely if entries are
+   added or deleted. */
+var PAGE_SIZE = 10;
+var listPage = { animals: 1, stock: 1, cash: 1 };
+function pageCount(total) {
+  return Math.max(1, Math.ceil(total / PAGE_SIZE));
+}
+function curPage(key, total) {
+  var p = listPage[key] || 1;
+  if (p < 1) p = 1;
+  var max = pageCount(total);
+  if (p > max) p = max;
+  listPage[key] = p;
+  return p;
+}
+function pageSlice(rows, key) {
+  var p = curPage(key, rows.length);
+  return rows.slice((p - 1) * PAGE_SIZE, p * PAGE_SIZE);
+}
+function pageNavHtml(key, total) {
+  var pages = pageCount(total);
+  if (pages <= 1) return '';
+  var p = curPage(key, total);
+  var dots = '';
+  for (var i = 1; i <= pages; i++) {
+    dots += '<button class="page-dot' + (i === p ? ' is-active' : '') + '" type="button" data-page-goto="' + key + ':' + i + '" aria-label="Page ' + i + '"' + (i === p ? ' aria-current="true"' : '') + '></button>';
+  }
+  var chevL = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 5 8 12 15 19"></polyline></svg>';
+  var chevR = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"></polyline></svg>';
+  return '<div class="page-nav">' +
+    '<button class="page-arrow" type="button" data-page-prev="' + key + '" aria-label="Previous page"' + (p <= 1 ? ' disabled' : '') + '>' + chevL + '</button>' +
+    '<span class="page-mid"><span class="page-label">Page ' + p + ' of ' + pages + '</span><span class="page-dots">' + dots + '</span></span>' +
+    '<button class="page-arrow" type="button" data-page-next="' + key + '" aria-label="Next page"' + (p >= pages ? ' disabled' : '') + '>' + chevR + '</button>' +
+    '</div>';
+}
+
 /* ---- records ---- */
 function renderRecords() {
   $('scanQrBtn').hidden = (currentRec !== 'animals');
@@ -1752,7 +1796,9 @@ function renderRecords() {
           ? 'Small plan — ' + farmSummary() + '.'
           : noAccessWhy())));
   $('animalPlanNote').textContent = note;
-  var animalRows = state.animals.map(function (a) {
+  /* Animals: newest first — reverse at render time only, so the
+     stored order is never changed and there is no shuffle. */
+  var animalRows = state.animals.slice().reverse().map(function (a) {
     var vcount = (a.vaccinations || []).length;
     var age = animalAge(a);
     var w = latestWeight(a);
@@ -1765,8 +1811,8 @@ function renderRecords() {
       '<span class="row-meta"><span class="pill">' + esc(a.tag) + '</span><span class="pill">' + vcount + ' vaccination' + (vcount === 1 ? '' : 's') + '</span>' + (w ? '<span class="pill pill-gold">' + fmtKg(w.kg) + ' kg</span>' : '') + '</span></span>' +
       '</button></li>';
   });
-  $('animalList').innerHTML = animalRows.length ? animalRows.slice(0, shownRows('animals', animalRows.length)).join('') : '<li class="empty-note">No animals yet. Add your first animal to start its record.</li>';
-  $('animalMore').innerHTML = showMoreHtml('animals', animalRows.length);
+  $('animalList').innerHTML = animalRows.length ? pageSlice(animalRows, 'animals').join('') : '<li class="empty-note">No animals yet. Add your first animal to start its record.</li>';
+  $('animalMore').innerHTML = pageNavHtml('animals', animalRows.length);
   var pondRows = state.ponds.map(function (p) {
     var species = p.species === 'tilapia' ? 'Tilapia' : 'Catfish';
     var meta = [p.size || '', p.pondType || '', p.avgWeight ? 'Avg ' + p.avgWeight : '', p.harvestBy ? 'Harvest by ' + fmtDate(p.harvestBy) : ''].filter(function (x) { return x; }).join(' · ');
@@ -1812,19 +1858,20 @@ function renderStock() {
   cats.forEach(function (cat) {
     state.stock.filter(function (s) { return s.category === cat; }).forEach(function (s) { orderedStock.push(s); });
   });
-  /* Category-aware show-more (A23): at least one row per category
-     appears before the fold, so Tools and Produce are never hidden
-     entirely behind "Show more". */
-  var stockShown = shownRows('stock', orderedStock.length);
-  var visibleStock = [];
+  /* Paged navigation (Dec 5): the same category-aware order as
+     "Show more" gave (A23) — the first item of each category comes
+     first, then the rest in category order — so page 1 still shows
+     every category, and each page of 10 is the next slice of that
+     same order. Nothing is deleted or reordered. */
+  var displayStock = [];
   cats.forEach(function (cat) {
     var first = orderedStock.find(function (s) { return s.category === cat; });
-    if (first) visibleStock.push(first);
+    if (first) displayStock.push(first);
   });
   orderedStock.forEach(function (s) {
-    if (visibleStock.length >= stockShown) return;
-    if (visibleStock.indexOf(s) === -1) visibleStock.push(s);
+    if (displayStock.indexOf(s) === -1) displayStock.push(s);
   });
+  var visibleStock = pageSlice(displayStock, 'stock');
   var html = '';
   cats.forEach(function (cat) {
     var items = visibleStock.filter(function (s) { return s.category === cat; });
@@ -1850,7 +1897,7 @@ function renderStock() {
     html += '</li>';
   });
   $('stockList').innerHTML = html || '<li class="empty-note">No stock yet. Add feed, seed, medicine, tools or produce.</li>';
-  $('stockMore').innerHTML = showMoreHtml('stock', orderedStock.length);
+  $('stockMore').innerHTML = pageNavHtml('stock', orderedStock.length);
 }
 
 /* ---- money ---- */
@@ -1889,11 +1936,11 @@ function renderMoney() {
   });
   state.expenses.forEach(function (e) { entries.push({ d: e.date, kind: 'expense', label: e.item, amount: -Math.abs(Number(e.amount) || 0) }); });
   entries.sort(function (a, b) { return (b.d || '').localeCompare(a.d || ''); });
-  $('cashList').innerHTML = entries.length ? entries.slice(0, shownRows('cash', entries.length)).map(function (e) {
+  $('cashList').innerHTML = entries.length ? pageSlice(entries, 'cash').map(function (e) {
     var cls = e.amount >= 0 ? 'green' : 'money-out';
     return '<li><div class="mrow"><span class="mrow-title">' + esc(e.label) + '</span><strong class="mrow-amt ' + cls + '">' + (e.amount >= 0 ? '+' : '-') + money(Math.abs(e.amount)) + '</strong></div><div class="mrow-meta"><span>' + fmtDate(e.d) + '</span></div></li>';
   }).join('') : '<li class="empty-note">Nothing yet. Record a sale or an expense and it shows here.</li>';
-  $('cashMore').innerHTML = showMoreHtml('cash', entries.length);
+  $('cashMore').innerHTML = pageNavHtml('cash', entries.length);
   var invoiceRows = state.invoices.slice().reverse();
   $('invoiceList').innerHTML = invoiceRows.length ? invoiceRows.slice(0, shownRows('invoices', invoiceRows.length)).map(function (inv) {
     return '<li><button class="row-card" type="button" data-open-invoice="' + inv.id + '" style="border:0;padding:0;box-shadow:none">' +
@@ -3561,8 +3608,23 @@ function wireClicks() {
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-close]');
     if (t) { closeSheets(); return; }
-    var el = e.target.closest('[data-open-animal],[data-open-pond],[data-open-plot],[data-open-invoice],[data-open-debtor],[data-stock-inc],[data-stock-dec],[data-stock-edit],[data-stock-del],[data-stock-sell],[data-done-reminder],[data-inv-share],[data-inv-download],[data-inv-print],[data-inv-paid],[data-inv-del],[data-pond-feed],[data-pond-sell],[data-show-more],[data-settled-toggle]');
+    var el = e.target.closest('[data-open-animal],[data-open-pond],[data-open-plot],[data-open-invoice],[data-open-debtor],[data-stock-inc],[data-stock-dec],[data-stock-edit],[data-stock-del],[data-stock-sell],[data-done-reminder],[data-inv-share],[data-inv-download],[data-inv-print],[data-inv-paid],[data-inv-del],[data-pond-feed],[data-pond-sell],[data-show-more],[data-settled-toggle],[data-page-prev],[data-page-next],[data-page-goto]');
     if (!el) return;
+    if (el.hasAttribute('data-page-prev') || el.hasAttribute('data-page-next') || el.hasAttribute('data-page-goto')) {
+      var pk, pg;
+      if (el.hasAttribute('data-page-prev')) { pk = el.getAttribute('data-page-prev'); listPage[pk] = (listPage[pk] || 1) - 1; }
+      else if (el.hasAttribute('data-page-next')) { pk = el.getAttribute('data-page-next'); listPage[pk] = (listPage[pk] || 1) + 1; }
+      else { var parts = el.getAttribute('data-page-goto').split(':'); pk = parts[0]; pg = parseInt(parts[1], 10); listPage[pk] = isNaN(pg) ? 1 : pg; }
+      if (pk === 'stock') renderStock();
+      else if (pk === 'cash') renderMoney();
+      else renderRecords();
+      /* Bring the top of the list back into view, so the new page
+         starts where the reader is looking instead of leaving them
+         at the bottom of the old page. */
+      var listEl = pk === 'stock' ? $('stockList') : (pk === 'cash' ? $('cashList') : $('animalList'));
+      if (listEl && listEl.scrollIntoView) listEl.scrollIntoView({ block: 'start' });
+      return;
+    }
     if (el.hasAttribute('data-show-more')) {
       var moreKey = el.getAttribute('data-show-more');
       shownCount[moreKey] = (shownCount[moreKey] || SHOW_MORE_STEP) + SHOW_MORE_STEP;
