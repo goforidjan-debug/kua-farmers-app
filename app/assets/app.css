@@ -88,6 +88,9 @@ button { font-family: inherit; }
 .btn-small { padding: 8px 14px; min-height: 44px; font-size: .9rem; border-radius: 14px; }
 .btn-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
 .btn-row .btn { flex: 1; }
+/* Space between the Back up / Restore row and the Erase button below it
+   (Profile > Your data) so the destructive action never touches the row above. */
+#resetBtn { margin-top: 14px; }
 .btn:disabled { opacity: .5; cursor: default; }
 
 /* ---- inputs ---- */
@@ -390,7 +393,7 @@ textarea.input { resize: vertical; }
 .profile-card { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
 .profile-logo { width: 72px; height: 72px; border-radius: 20px; object-fit: cover; border: 2px solid #c9971c; background: #fff; flex: none; overflow: hidden; }
 .profile-logo--initials { display: flex; align-items: center; justify-content: center; background: var(--green-pale); color: var(--green); font-weight: 800; font-size: 1.6rem; }
-.profile-card > .profile-text { flex: 1; min-width: 0; }
+.profile-card > .profile-text { flex: 1 1 150px; min-width: 0; }
 .profile-name { font-weight: 800; color: var(--green); font-size: 1.15rem; margin: 0; }
 .profile-farm { margin: 0; font-weight: 700; }
 .profile-meta { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
