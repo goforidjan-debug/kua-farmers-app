@@ -111,7 +111,7 @@
         <p class="form-error" id="obError" role="alert" hidden></p>
         <button class="btn btn-primary btn-block" type="submit">Start farming</button>
         <p class="fineprint center">Your records stay on your phone. No account needed.</p>
-        <p class="fineprint ob-free">Free for up to 15 animals. No card needed. Works without internet.</p>
+        <p class="fineprint ob-free">7 days free, full access to everything. Choose your plan next — nothing is charged until the trial ends. Works without internet.</p>
         <div class="ob-feats"><div>One-tap sale<span>Sell produce and the cash book &amp; stock update themselves</span></div><div>QR tag per animal<span>Vaccinations, heat and breeding in one scan</span></div><div>Invoices with your logo<span>Professional, on every sale.</span></div><div>Prices &amp; weather daily<span>Maize, catfish and tilapia on your home screen</span></div></div>
         <p class="fineprint ob-policies center">By starting, you agree to our <a href="privacy.html">Privacy Policy</a> and <a href="terms.html">Terms of Service</a>.</p>
       </form>
@@ -132,6 +132,7 @@
     <main id="main">
       <!-- HOME -->
       <section id="screen-home" class="screen">
+        <div class="low-banner" id="trialNoticeHome" hidden></div>
         <div class="card weather-card">
           <div class="weather-top">
             <div>
@@ -293,11 +294,17 @@
 
         <div class="card plan-card">
           <p class="card-eyebrow">Your plan</p>
-          <p class="plan-name" id="planName">Free plan</p>
-          <p class="plan-desc" id="planDesc">15 animals included.</p>
-          <div class="plan-progress" id="planProgress"><div class="plan-progress-fill" id="planProgressFill" style="width:0%"></div></div>
-          <button class="btn btn-gold btn-block" id="upgradeBtn" type="button">See plans — from $0.99 / month</button>
+          <p class="plan-name" id="planName">No plan yet</p>
+          <p class="plan-desc" id="planDesc">Choose a plan to start your 7-day free trial.</p>
+          <div class="plan-progress" id="planProgress" hidden><div class="plan-progress-fill" id="planProgressFill" style="width:0%"></div></div>
+          <button class="btn btn-gold btn-block" id="upgradeBtn" type="button">Choose your plan</button>
+          <p class="plan-note" id="planCancelNote" hidden>To cancel, open your PayPal account — Kua can't cancel a PayPal subscription for you. Your trial stays active until the 7 days end.</p>
+          <a class="plan-link" id="cancelTrialLink" href="https://www.paypal.com/myaccount/autopay/" target="_blank" rel="noopener" hidden>Cancel trial in PayPal</a>
+          <a class="plan-link" id="manageSubLink" href="https://www.paypal.com/myaccount/autopay/" target="_blank" rel="noopener" hidden>Manage subscription in PayPal</a>
+          <button class="btn btn-ghost btn-small" id="reportCancelledBtn" type="button" hidden>I cancelled my subscription</button>
         </div>
+
+        <div class="low-banner" id="trialNoticeProfile" hidden></div>
 
         <div class="card">
           <p class="card-eyebrow">Install the app</p>
@@ -552,17 +559,8 @@
 
 <div class="sheet" id="sheet-upgrade" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" hidden>
   <h3 id="upgradeTitle">Choose a plan</h3>
+  <p class="sheet-text" id="upgradeTrialIntro" hidden>Choose the plan that works best for you and enjoy a 7-day free trial. Your subscription payment will be automatically initiated on the final day of the trial period. You may cancel at any time before or on the last day of your trial to avoid being charged.</p>
   <div class="tier-list">
-  <div class="tier-row" id="tierFreeRow">
-    <button class="tier-head" id="tierHead-free" type="button" aria-expanded="false" aria-controls="tierFreeBody">
-      <span class="tier-head-text"><span class="tier-name">Free</span><span class="tier-price">$0</span></span>
-      <span class="tier-tag" id="tierFreeTag" hidden>Current plan</span>
-      <svg class="tier-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
-    <div class="tier-body" id="tierFreeBody" hidden>
-      <div class="tier-desc">15 animals · 1 poultry flock · 1 pond · No crop plots · $0</div>
-    </div>
-  </div>
   <div class="tier-row" id="tierSmallRow">
     <button class="tier-head" id="tierHead-small" type="button" aria-expanded="false" aria-controls="tierSmallBody">
       <span class="tier-head-text"><span class="tier-name">Small</span><span class="tier-price">$0.99 / month</span></span>
@@ -590,6 +588,12 @@
       <p class="sheet-text" id="paypalFallbackSmallYearly" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
     </div>
     <p class="sheet-text" id="tierComingSoon-small" hidden>Small subscriptions are coming soon — the $0.99 monthly plan is being set up.</p>
+    <div id="tierTrial-small" hidden>
+      <p class="sheet-text"><strong>7 days free, then $0.99 / month</strong> — full access during the trial. PayPal charges $0.99 / month after the trial unless you cancel.</p>
+      <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
+      <div id="paypal-button-container-trial-small"></div>
+      <p class="sheet-text" id="paypalFallbackTrialSmall" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
+    </div>
   </div>
     </div>
   </div>
@@ -620,6 +624,12 @@
       <p class="sheet-text" id="paypalFallbackYearly" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
     </div>
     <p class="sheet-text" id="tierComingSoon-farm" hidden>Farm subscriptions are coming soon — the $2.99 monthly plan is being set up.</p>
+    <div id="tierTrial-farm" hidden>
+      <p class="sheet-text"><strong>7 days free, then $2.99 / month</strong> — full access during the trial. PayPal charges $2.99 / month after the trial unless you cancel.</p>
+      <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
+      <div id="paypal-button-container-trial-farm"></div>
+      <p class="sheet-text" id="paypalFallbackTrialFarm" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
+    </div>
   </div>
     </div>
   </div>
@@ -648,13 +658,17 @@
       <p class="sheet-text" id="paypalFallbackCommercialYearly" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
     </div>
     <p class="sheet-text" id="tierComingSoon-commercial" hidden>Commercial subscriptions are coming soon — the $19.99 monthly plan is being set up.</p>
+    <div id="tierTrial-commercial" hidden>
+      <p class="sheet-text"><strong>7 days free, then $19.99 / month</strong> — full access during the trial. PayPal charges $19.99 / month after the trial unless you cancel.</p>
+      <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
+      <div id="paypal-button-container-trial-commercial"></div>
+      <p class="sheet-text" id="paypalFallbackTrialCommercial" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
+    </div>
   </div>
     </div>
   </div>
   </div>
-  <p class="sheet-text" id="upgradeCurrentLine">Your free plan includes 15 animals, 1 poultry flock and 1 pond — but no crop plots. Crops start on Small. Everything else stays the same — your records, stock and cash book are already yours.</p>
-  <button class="btn btn-primary btn-block" id="trialBtn" type="button" hidden>Start free trial</button>
-  <p class="trial-caption" id="trialCaption" hidden>No payment needed</p>
+  <p class="sheet-text" id="upgradeCurrentLine">Choose a plan to start your 7-day free trial.</p>
   <div class="btn-row"><button class="btn btn-ghost" type="button" data-close>Not now</button></div>
 </div>
 
