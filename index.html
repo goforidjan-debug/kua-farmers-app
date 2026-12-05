@@ -200,7 +200,6 @@
       /* pricing */
       .plans{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;max-width:1200px;align-items:start;}
       .plan{border:1px solid var(--green-line);border-radius:var(--radius);padding:26px 24px;background:#fff;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(9,43,29,.05),0 4px 16px rgba(9,43,29,.06);}
-      .plans .plan-trial .plan-name{text-transform:none;letter-spacing:0;font-size:19px;}
       .plan-trial .trial-copy{font-size:15px;margin:0 0 20px;}
       .plan .plan-name{font-family:"Archivo",sans-serif;font-weight:800;font-size:15px;letter-spacing:.07em;text-transform:uppercase;color:var(--green);}
       .plan .price{font-family:"Archivo",sans-serif;font-weight:900;font-size:34px;margin:8px 0 0;color:var(--green);}
@@ -452,9 +451,10 @@
             <p>Start with a 7-day free trial. Choose your plan, approve it in PayPal, and the trial begins.</p>
           </div>
           <div class="plans">
-            <details class="plan plan-trial" id="plan-trial" open>
+            <details class="plan plan-trial" id="plan-trial">
               <summary class="plan-head">
                 <span class="plan-head-row"><span class="plan-name">7-Day Free Trial</span><svg class="plan-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span class="price">7 days free</span>
               </summary>
               <div class="plan-body">
                 <p class="trial-copy">Choose the plan that works best for you and enjoy a 7-day free trial. Your subscription payment will be automatically initiated on the final day of the trial period. You may cancel at any time before or on the last day of your trial to avoid being charged.</p>
