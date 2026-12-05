@@ -33,7 +33,7 @@
   .kua-splash-tagline{margin:0;font-size:.9rem;color:#bcd6c4;}
   .kua-splash-bar{width:240px;height:7px;border-radius:4px;background:rgba(255,255,255,.28);overflow:hidden;}
   .kua-splash-fill{height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#c9971c,#e8b93b);transition:width 1.8s ease;}
-  .kua-splash-loading{margin:2px 0 0;font-size:.76rem;font-weight:700;letter-spacing:.18em;color:#e8b93b;}
+  .kua-splash-loading{margin:2px 0 0;font-size:.75rem;font-weight:700;letter-spacing:.18em;color:#e8b93b;}
 </style>
 <script>
   (function(){
@@ -93,7 +93,7 @@
             <span class="type-desc">Ponds, catfish, tilapia</span>
           </button>
           <button type="button" class="type-card" data-type="mixed">
-            <span class="type-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-2 3m2-3l2 3M12 21l-2-3m2 3l2-3M3 12l3-2m-3 2l3 2M21 12l-3-2m3 2l-3 2"/></svg></span>
+            <span class="type-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 11V7M12 7c0-2.5-1.8-4.3-4.5-4.3C7.5 5.2 9.3 7 12 7zm0 0c0-2.5 1.8-4.3 4.5-4.3C16.5 5.2 14.7 7 12 7zM3.5 17.5c2.3-2.8 5-4.2 8-4.2 3.2 0 5.7 1.9 7 4.2-1.3 2.3-3.8 4.2-7 4.2-3 0-5.7-1.4-8-4.2zm8-1.4a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z"/></svg></span>
             <span class="type-name">Mixed</span>
             <span class="type-desc">More than one kind</span>
           </button>
@@ -123,10 +123,9 @@
     <header class="app-header">
       <button class="hdr-avatar" id="hdrAvatar" type="button" aria-label="Open profile"><span id="hdrAvatarInitial">K</span></button>
       <div class="hdr-titles">
-        <span class="hdr-greet" id="hdrGreet">Good morning</span>
+        <span class="hdr-greet-row"><span class="hdr-greet" id="hdrGreet">Good morning</span><span class="hdr-offline"><span class="hdr-offline-dot" aria-hidden="true"></span>Offline ready</span></span>
         <span class="hdr-name" id="hdrName">My farm</span>
       </div>
-      <span class="hdr-offline"><span class="hdr-offline-dot" aria-hidden="true"></span>Offline ready</span>
       <button class="hdr-bell" id="hdrBell" type="button" aria-label="Go to reminders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a5 5 0 0 1 5 5c0 4 1 5 1 5H6s1-1 1-5a5 5 0 0 1 5-5zM10 19a2 2 0 0 0 4 0"/></svg><span class="hdr-bell-dot" id="hdrBellDot" hidden></span></button>
     </header>
 
@@ -194,7 +193,7 @@
           <button class="seg-btn" data-rec="ponds" role="tab" type="button">Fish ponds</button>
           <button class="seg-btn" data-rec="crops" role="tab" type="button">Crops</button>
         </div>
-        <button class="btn btn-gold btn-block" id="scanQrBtn" type="button">Scan QR tag</button>
+        <button class="btn btn-ghost btn-block" id="scanQrBtn" type="button">Scan QR tag</button>
 
         <div id="rec-animals" class="rec-pane">
           <p class="plan-note" id="animalPlanNote"></p>
@@ -229,17 +228,18 @@
       <section id="screen-money" class="screen" hidden>
         <h2 class="screen-title">Money</h2>
         <p class="screen-sub">Spent, earned and profit — kept simple.</p>
-        <div class="money-row">
+        <div class="money-row has-owed">
           <div class="card money-cell"><p class="money-label">Earned</p><p class="money-value green" id="mEarned">—</p></div>
           <div class="card money-cell"><p class="money-label">Spent</p><p class="money-value" id="mSpent">—</p></div>
           <div class="card money-cell money-cell-dark"><p class="money-label">Profit</p><p class="money-value" id="mProfit">—</p></div>
+          <div class="card money-cell"><p class="money-label">Owed to you</p><p class="money-value gold" id="mOwed">—</p></div>
         </div>
 
         <div class="btn-row">
           <button class="btn btn-gold" id="recordSaleBtn" type="button">Record a sale</button>
           <button class="btn btn-ghost" id="addExpenseBtn" type="button">Add expense</button>
         </div>
-        <button class="btn btn-primary btn-block" id="addInvoiceBtn" type="button" style="margin:10px 0 14px">Create invoice / receipt</button>
+        <button class="btn btn-ghost btn-block" id="addInvoiceBtn" type="button" style="margin:10px 0 14px">Create invoice / receipt</button>
 
         <div class="card" id="debtorsCard">
           <div class="card-head"><p class="card-eyebrow">Who owes you</p><strong id="debtorsTotal">—</strong></div>
@@ -279,12 +279,6 @@
           </div>
           <button class="btn btn-ghost btn-small" id="editProfileBtn" type="button">Edit</button>
           <p class="profile-types-chip" id="profileTypes">—</p>
-        </div>
-
-        <div class="card">
-          <div class="settings-list">
-            <a class="settings-row" href="https://kuafarmersapp.com/" target="_blank" rel="noopener"><span class="settings-text"><strong>About Kua</strong><span class="settings-sub">kuafarmersapp.com</span></span></a>
-          </div>
         </div>
 
         <div class="card">
@@ -328,6 +322,7 @@
           <div class="settings-list">
             <a class="settings-row" href="mailto:help@kuafarmersapp.com"><span class="settings-text"><strong>Email us</strong><span class="settings-sub">help@kuafarmersapp.com</span></span></a>
             <a class="settings-row" href="https://wa.me/233243150433" target="_blank" rel="noopener"><span class="settings-text"><strong>WhatsApp</strong><span class="settings-sub">+233 24 315 0433</span></span></a>
+            <a class="settings-row" href="https://kuafarmersapp.com/" target="_blank" rel="noopener"><span class="settings-text"><strong>About Kua</strong><span class="settings-sub">kuafarmersapp.com</span></span></a>
           </div>
         </div>
 
@@ -491,6 +486,7 @@
     <input class="input" id="stockPrice" type="number" min="0" step="0.01" placeholder="0.00">
     <p class="form-error" id="stockError" role="alert" hidden></p>
     <div class="btn-row"><button class="btn btn-primary" type="submit">Save item</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+    <button class="btn btn-danger-ghost btn-block" id="stockDeleteBtn" type="button" style="margin-top:10px" hidden>Delete item</button>
   </form>
 </div>
 
@@ -642,13 +638,11 @@
       <button class="plan-choice-btn" id="tierYearlyBtn-commercial" type="button">Yearly<span>$199.90 / year</span></button>
     </div>
     <div id="tierMonthly-commercial">
-      <p class="sheet-text"><strong>$19.99 / month</strong> — unlimited animals, ponds and acres for the whole farm. For big farms: 500+ birds, 10+ cattle, 100+ goats, sheep &amp; pigs combined, 5+ ponds, or over 20 acres.</p>
       <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
       <div id="paypal-button-container-commercial"></div>
       <p class="sheet-text" id="paypalFallbackCommercial" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
     </div>
     <div id="tierYearly-commercial" hidden>
-      <p class="sheet-text"><strong>$199.90 / year</strong> — unlimited animals, ponds and acres for the whole farm. Save $39.98 a year.</p>
       <p class="sheet-text">Pay securely with PayPal. Cancel anytime from your PayPal account.</p>
       <div id="paypal-button-container-commercial-yearly"></div>
       <p class="sheet-text" id="paypalFallbackCommercialYearly" hidden>Couldn't reach PayPal — check your connection and open this again.</p>
@@ -659,7 +653,8 @@
   </div>
   </div>
   <p class="sheet-text" id="upgradeCurrentLine">Your free plan includes 15 animals, 1 poultry flock and 1 pond — but no crop plots. Crops start on Small. Everything else stays the same — your records, stock and cash book are already yours.</p>
-  <button class="btn btn-primary btn-block" id="trialBtn" type="button" hidden>Start 1-month free trial — no payment needed</button>
+  <button class="btn btn-primary btn-block" id="trialBtn" type="button" hidden>Start free trial</button>
+  <p class="trial-caption" id="trialCaption" hidden>No payment needed</p>
   <div class="btn-row"><button class="btn btn-ghost" type="button" data-close>Not now</button></div>
 </div>
 
