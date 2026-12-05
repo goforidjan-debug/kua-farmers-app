@@ -83,12 +83,23 @@
       .nav .btn{margin-left:8px;}
       @media (max-width:640px){
         .nav a.navlink{display:none;}
-        .brand-name{font-size:17px;white-space:nowrap;}
+        .topbar .wrap{padding:0 16px;}
+        .brand img{width:36px;height:36px;}
+        .brand{gap:8px;}
+        .brand-name{font-size:15px;white-space:nowrap;}
         .brand-name small{display:none;}
+        .topbar-in{gap:10px;}
         /* Responsive exception to the uniform button: same 52px height,
            radius and 16px font as every .btn — only the horizontal
-           padding narrows, so brand + button fit at 390px. */
-        .nav .btn{padding:10px 16px;}
+           padding narrows, so brand + button fit at 360px. */
+        .nav .btn{padding:10px 12px;}
+      }
+      @media (max-width:380px){
+        .topbar .wrap{padding:0 14px;}
+        .brand img{width:32px;height:32px;}
+        .brand-name{font-size:14px;}
+        .topbar-in{gap:8px;}
+        .nav .btn{font-size:15px;padding:8px 10px;}
       }
 
       /* ---------- Hero ---------- */
