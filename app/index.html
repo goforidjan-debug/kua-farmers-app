@@ -190,6 +190,12 @@
           <button class="farm-tile" id="tilePlots" type="button"><span class="farm-tile-value" id="tilePlotsValue">0 plots</span><span class="farm-tile-sub" id="tilePlotsSub">No plots yet</span></button>
           <button class="farm-tile" id="tileStock" type="button"><span class="farm-tile-value" id="tileStockValue">0 items</span><span class="farm-tile-sub" id="tileStockSub">No items yet</span></button>
         </div>
+
+        <div class="card">
+          <div class="card-head"><p class="card-eyebrow">Farm Analytics</p></div>
+          <p class="card-sub">Money, growth, records and good practices — worked out from your own farm records.</p>
+          <button class="btn btn-gold btn-block" id="openAnalyticsBtn" type="button">View analytics</button>
+        </div>
       </section>
 
       <!-- RECORDS -->
@@ -367,6 +373,14 @@
         <h2 id="animalDetailName">Animal</h2>
       </div>
       <div id="animalDetailBody"></div>
+    </section>
+
+    <section id="analyticsPage" class="animal-detail-page" hidden aria-labelledby="analyticsTitle">
+      <div class="animal-detail-top">
+        <button class="btn btn-ghost btn-small" type="button" id="analyticsBack">Back</button>
+        <h2 id="analyticsTitle">Farm Analytics</h2>
+      </div>
+      <div id="analyticsBody"></div>
     </section>
 
     <nav class="tabbar" aria-label="Main">
