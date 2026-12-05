@@ -1194,7 +1194,16 @@ function openSheet(id) {
 }
 function closeSheets() {
   upgradeNeedTier = null;
-  if (openSheetId) { $(openSheetId).hidden = true; openSheetId = null; }
+  if (openSheetId) {
+    /* Closing a detail sheet leaves that detail — forget it, so a
+       refresh does not reopen a record the farmer already closed. */
+    if (openSheetId === 'sheet-pond-detail' || openSheetId === 'sheet-plot-detail' ||
+        openSheetId === 'sheet-invoice-view' || openSheetId === 'sheet-debt') {
+      currentDetail = null;
+      saveView();
+    }
+    $(openSheetId).hidden = true; openSheetId = null;
+  }
   $('sheetBackdrop').hidden = true;
   document.body.style.overflow = '';
 }
@@ -1364,6 +1373,7 @@ function showTab(name) {
   if (adp) adp.hidden = true;
   document.body.style.overflow = '';
   currentTab = name;
+  currentDetail = null; /* switching tabs leaves any open detail */
   ['home', 'records', 'stock', 'money', 'profile'].forEach(function (t) {
     $('screen-' + t).hidden = (t !== name);
   });
@@ -1371,6 +1381,7 @@ function showTab(name) {
     b.classList.toggle('active', b.getAttribute('data-tab') === name);
   });
   render();
+  saveView();
   window.scrollTo(0, 0);
 }
 function showRec(name) {
@@ -1382,12 +1393,77 @@ function showRec(name) {
     $('rec-' + r).hidden = (r !== name);
   });
   renderRecords();
+  saveView();
 }
 function enterApp() {
   $('onboarding').hidden = true;
   $('app').hidden = false;
   refreshAvatar();
   showTab('home');
+}
+
+/* ---- remember where the farmer was ----
+   A refresh used to drop the farmer back on Home, even from inside a
+   record. The current view — tab, Records segment, and any open
+   detail — is saved on every navigation change in its own
+   localStorage key (never inside the farm-data state), and restored
+   on boot, under the splash, so the saved view is what the splash
+   reveals. Deep links (?animal=<id> and #upgrade) run after the
+   restore and still win. */
+var VIEW_KEY = 'kua-farmers-app-view-v1';
+var currentDetail = null; /* { type, id } of the open detail, or null */
+function saveView() {
+  try {
+    localStorage.setItem(VIEW_KEY, JSON.stringify({ tab: currentTab, rec: currentRec, detail: currentDetail }));
+  } catch (e) { /* private mode: the app still works, it just forgets the view */ }
+}
+function loadView() {
+  try {
+    var raw = localStorage.getItem(VIEW_KEY);
+    if (!raw) return null;
+    var v = JSON.parse(raw);
+    if (!v || typeof v !== 'object') return null;
+    return v;
+  } catch (e) { return null; }
+}
+function detailExists(d) {
+  if (!d || !d.type || d.id == null) return false;
+  if (d.type === 'animal') return !!state.animals.find(function (x) { return x.id === d.id; });
+  if (d.type === 'pond') return !!state.ponds.find(function (x) { return x.id === d.id; });
+  if (d.type === 'plot') return !!state.plots.find(function (x) { return x.id === d.id; });
+  if (d.type === 'invoice') return !!state.invoices.find(function (x) { return x.id === d.id; });
+  if (d.type === 'debtor') return (state.debts || []).some(function (x) { return debtBuyerKey(x.buyer) === d.id && debtRemaining(x) > 0; });
+  return false;
+}
+function restoreView(saved) {
+  var v = saved || loadView();
+  if (!v) { saveView(); return; }
+  var tab = v.tab;
+  if (['home', 'records', 'stock', 'money', 'profile'].indexOf(tab) === -1) tab = 'home';
+  /* A tab shut by the plan limit does not reopen — Home instead,
+     detail and all. */
+  if ((tab === 'records' || tab === 'stock' || tab === 'money') && isOverPlanLimit()) tab = 'home';
+  /* A detail only ever belongs to its own tab — anything else in the
+     saved view is stale, so it is dropped, never forced open. */
+  var d = v.detail;
+  if (!((tab === 'records' && (d && (d.type === 'animal' || d.type === 'pond' || d.type === 'plot'))) ||
+        (tab === 'money' && (d && (d.type === 'invoice' || d.type === 'debtor'))))) d = null;
+  /* The Records segment follows the restored detail, so the list
+     behind it matches the record the farmer was in. */
+  var rec = 'animals';
+  if (d && d.type === 'pond') rec = 'ponds';
+  else if (d && d.type === 'plot') rec = 'crops';
+  else if (v.rec === 'ponds' || v.rec === 'crops') rec = v.rec;
+  showTab(tab);
+  if (tab === 'records') showRec(rec);
+  if (d && detailExists(d)) {
+    if (d.type === 'animal') openAnimalDetail(d.id);
+    else if (d.type === 'pond') openPondDetail(d.id);
+    else if (d.type === 'plot') openPlotDetail(d.id);
+    else if (d.type === 'invoice') openInvoiceView(d.id);
+    else if (d.type === 'debtor') openDebtor(d.id);
+  }
+  saveView();
 }
 
 /* Deep link: opening the app with #upgrade (e.g. from the website's
@@ -1851,6 +1927,8 @@ function openDebtor(buyerKey) {
   $('debtPayDate').value = todayStr();
   $('debtPayError').hidden = true;
   openSheet('sheet-debt');
+  currentDetail = { type: 'debtor', id: buyerKey };
+  saveView();
 }
 function updateSaleTotal() {
   var qty = Number($('saleQty').value) || 0;
@@ -1943,6 +2021,18 @@ function renderInvoiceForm() {
     });
   });
 }
+/* Farm-name monogram: two initials when no logo is uploaded
+   ("Godwin's Farm" -> "GF"; one word -> its first two letters). */
+function farmInitials() {
+  var farm = (state.profile.farm || '').trim();
+  if (farm) {
+    var words = farm.split(/\s+/);
+    if (words.length > 1) return (words[0].charAt(0) + words[1].charAt(0)).toUpperCase();
+    return farm.slice(0, 2).toUpperCase();
+  }
+  var name = (state.profile.name || '').trim();
+  return name ? name.charAt(0).toUpperCase() : 'K';
+}
 function invoiceDocHtml(inv) {
   var logo = state.profile.logo || '';
   var rows = inv.items.map(function (it) {
@@ -1951,7 +2041,7 @@ function invoiceDocHtml(inv) {
   return '<div class="inv-doc">' +
     '<div class="inv-head"><div><h2>' + (inv.paid ? 'Receipt' : 'Invoice') + '</h2>' +
     '<p><strong>' + esc(state.profile.farm) + '</strong><br>' + esc(profileTown().name) + ', ' + esc(country().name) + ' · ' + esc(inv.number) + ' · ' + fmtDate(inv.date) + '</p></div>' +
-    (logo ? '<img src="' + esc(logo) + '" alt="Farm logo">' : '') + '</div>' +
+    (logo ? '<img src="' + esc(logo) + '" alt="Farm logo">' : '<span class="inv-logo--initials">' + esc(farmInitials()) + '</span>') + '</div>' +
     '<p>Billed to: <strong>' + esc(inv.buyer) + '</strong></p>' +
     (inv.paid ? '<p><span class="paid-stamp">PAID</span></p>' : '') +
     '<table class="inv-table"><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr>' + rows +
@@ -1969,6 +2059,8 @@ function openInvoiceView(id) {
     '<div class="btn-row"><button class="btn ' + (inv.paid ? 'btn-ghost' : 'btn-gold') + '" type="button" data-inv-paid="' + inv.id + '">' + (inv.paid ? 'Mark unpaid' : 'Mark paid') + '</button>' +
     '<button class="btn btn-danger-ghost" type="button" data-inv-del="' + inv.id + '">Delete</button></div>';
   openSheet('sheet-invoice-view');
+  currentDetail = { type: 'invoice', id: id };
+  saveView();
 }
 function downloadFile(name, content, type) {
   var blob = new Blob([content], { type: type || 'text/plain' });
@@ -1987,7 +2079,7 @@ function refreshAvatar() {
   if (logo) {
     av.innerHTML = '<img src="' + esc(logo) + '" alt="">';
   } else {
-    av.innerHTML = '<span id="hdrAvatarInitial">' + esc((state.profile.name || 'K').charAt(0).toUpperCase()) + '</span>';
+    av.innerHTML = '<span id="hdrAvatarInitial">' + esc(farmInitials()) + '</span>';
   }
 }
 function renderProfile() {
@@ -2000,7 +2092,7 @@ function renderProfile() {
     pl.innerHTML = '<img src="' + esc(state.profile.logo) + '" alt="Farm logo" style="width:100%;height:100%;object-fit:cover">';
   } else {
     pl.classList.add('profile-logo--initials');
-    pl.innerHTML = '<span>' + esc(((state.profile.farm || state.profile.name || 'K').charAt(0)).toUpperCase()) + '</span>';
+    pl.innerHTML = '<span>' + esc(farmInitials()) + '</span>';
   }
   $('profileTypes').textContent = typesDisplay();
   $('settingsCountrySub').textContent = country().name + ' · ' + country().currency + ' (' + country().symbol.trim() + ')';
@@ -2399,6 +2491,8 @@ function hideAnimalDetailPage() {
   var pg = $('animalDetailPage');
   if (pg) pg.hidden = true;
   document.body.style.overflow = '';
+  currentDetail = null;
+  saveView();
 }
 function openAnimalDetail(id) {
   var a = state.animals.find(function (x) { return x.id === id; });
@@ -2551,6 +2645,8 @@ function openAnimalDetail(id) {
   $('animalDetailPage').hidden = false;
   document.body.style.overflow = 'hidden';
   window.scrollTo(0, 0);
+  currentDetail = { type: 'animal', id: id };
+  saveView();
 }
 function pondFishLabel(p) { return p.species === 'tilapia' ? 'Tilapia' : 'Catfish'; }
 /* Log a feeding for a pond: mark fed today, append to the feeding log,
@@ -2652,6 +2748,8 @@ function openPondDetail(id) {
   });
   enhanceDateInputs($('pondDetailBody'));
   openSheet('sheet-pond-detail');
+  currentDetail = { type: 'pond', id: id };
+  saveView();
 }
 function openPlotDetail(id) {
   var pl = state.plots.find(function (x) { return x.id === id; });
@@ -2703,6 +2801,8 @@ function openPlotDetail(id) {
   });
   enhanceDateInputs($('plotDetailBody'));
   openSheet('sheet-plot-detail');
+  currentDetail = { type: 'plot', id: id };
+  saveView();
 }
 
 /* ---- render all ---- */
@@ -3247,7 +3347,7 @@ function wireClicks() {
         return;
       }
       if (el.hasAttribute('data-inv-download')) {
-        var doc = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + esc(inv.number) + '</title><style>body{font-family:Arial,sans-serif;max-width:640px;margin:24px auto;padding:0 16px;color:#14201a}h2{color:#115740}.inv-table{width:100%;border-collapse:collapse;margin:12px 0}.inv-table th,.inv-table td{border-bottom:1px solid #ddd;padding:8px 4px;text-align:left}</style></head><body>' + invoiceDocHtml(inv) + '</body></html>';
+        var doc = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + esc(inv.number) + '</title><style>body{font-family:Arial,sans-serif;max-width:640px;margin:24px auto;padding:0 16px;color:#14201a}h2{color:#115740}.inv-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:16px}.inv-head img{width:54px;height:54px;object-fit:contain}.inv-logo--initials{width:54px;height:54px;flex:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(90deg,#092b1d,#115740);color:#fff;font-weight:800;font-size:1.3rem;border-radius:12px}.inv-table{width:100%;border-collapse:collapse;margin:12px 0}.inv-table th,.inv-table td{border-bottom:1px solid #ddd;padding:8px 4px;text-align:left}</style></head><body>' + invoiceDocHtml(inv) + '</body></html>';
         downloadFile('invoice-' + inv.number + '.html', doc, 'text/html');
         toast('Invoice downloaded — open it to print.');
         return;
@@ -3563,6 +3663,7 @@ function wireButtons() {
   $('resetBtn').addEventListener('click', function () {
     askConfirm('Erase ALL your data — profile, animals, ponds, stock, cash book and invoices? This cannot be undone.', function () {
       try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+      try { localStorage.removeItem(VIEW_KEY); } catch (e) {}
       state = blankState();
       location.reload();
     });
@@ -3605,7 +3706,11 @@ function init() {
   enhanceDateInputs(document);
   initInstall();
   if (state.onboarded) {
+    /* Snapshot the remembered view before enterApp() lands on Home —
+       enterApp saves Home as the current view as it goes. */
+    var savedView = loadView();
     enterApp();
+    restoreView(savedView);
     maybeOpenUpgradeFromHash();
     maybeOpenAnimalFromQuery();
   } else {
