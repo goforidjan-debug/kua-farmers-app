@@ -45,6 +45,7 @@ kua-farmers-app/
   stock together), invoice/receipt generator with the farm logo — share,
   download (.html), print, mark paid / unpaid.
 - No free plan — the 7-day free trial is the only free offer. After sign-up the farmer chooses a paid tier (Small $0.99, Farm $2.99, Commercial $19.99 / month) and approves it in PayPal; the trial starts on approval and PayPal charges the monthly price after 7 days unless cancelled in PayPal.
+- Tester codes (invite-only, Dec 5, 2026): a code from Kua starts a 30-day unlimited trial on that phone — no PayPal, no payment. One code per tester (BVS Butchery first). Codes are 8 characters max and live only in TESTER_CODES in app.js. Entry: a centered "Redeem Code" box with the code input, below the plan tiers and in the Profile plan card.
   Upgrade connected to PayPal Subscriptions (plan P-2Y923127109934506NMIVIOQ)
   — the PayPal button loads when the upgrade sheet opens; on approval the
   plan flips to Pro on the device.

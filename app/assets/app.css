@@ -113,6 +113,19 @@ textarea.input { resize: vertical; }
 .form-row { display: flex; gap: 10px; }
 .form-row > div { flex: 1; min-width: 0; }
 .form-error { color: var(--danger); font-weight: 700; margin: 0 0 10px; }
+/* Redeem Code: centered, clean — label, subtext, a rectangular code
+   box and a submit button. Same block on the plan-choice screen
+   (below the plan cards) and in the Profile plan card. */
+.redeem-block { text-align: center; margin: 18px 0 6px; }
+.redeem-title { font-weight: 800; color: var(--green); font-size: 1rem; margin: 0 0 2px; }
+.redeem-sub { color: var(--muted); font-size: .88rem; margin: 0 0 10px; }
+.redeem-block .input { display: block; max-width: 230px; margin: 0 auto 10px; text-align: center; text-transform: uppercase; letter-spacing: .12em; }
+.redeem-block .form-error { text-align: center; }
+/* The plan card is dark green, so the redeem label and subtext
+   inside it use the card's own light colours (white / pale green)
+   instead of the dark green and muted grey they use on white. */
+.plan-card .redeem-title { color: #fff; }
+.plan-card .redeem-sub { color: #bcd6c4; }
 .fineprint { color: var(--muted); font-size: .85rem; }
 /* ---- sign-up footer: feature tiles, exactly as the prototype ---- */
 .ob-free { text-align: center; margin-top: 12px; font-size: .75rem; color: #4c6154; }
@@ -333,6 +346,8 @@ textarea.input { resize: vertical; }
 .low-bar { height: 7px; border-radius: 999px; background: var(--gold-grad); margin: 2px 0 8px; }
 .low-bar-zero { background: #c0392b; }
 .plan-note { color: var(--muted); font-size: .9rem; margin: 0 0 10px; }
+.plan-link { display: block; margin: 10px 0 0; color: var(--green); font-weight: 700; font-size: .95rem; }
+.plan-card #reportCancelledBtn { margin-top: 12px; }
 .qty-stepper { display: inline-flex; align-items: center; gap: 8px; }
 .qty-stepper button {
   width: 44px; height: 44px; border-radius: 14px; border: 1.5px solid var(--line);
@@ -460,8 +475,6 @@ a.settings-row { text-decoration: none; }
    pricing tiers exactly. */
 .show-more { margin-top: 10px; }
 #debtorsSettled .tier-row { margin-top: 12px; }
-#trialBtn { margin-top: 14px; }
-.trial-caption { text-align: center; font-size: .85rem; color: var(--muted); margin: 6px 0 0; }
 .invoice-total { font-size: 1.1rem; color: var(--green); }
 .kv { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .kv:last-child { border-bottom: 0; }

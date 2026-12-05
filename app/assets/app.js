@@ -42,6 +42,26 @@ var TRIAL_PLAN_BUTTON_ID_SMALL = 'paypal-button-container-trial-small';
 var TRIAL_PLAN_BUTTON_ID_FARM = 'paypal-button-container-trial-farm';
 var TRIAL_PLAN_BUTTON_ID_COMMERCIAL = 'paypal-button-container-trial-commercial';
 
+/* ---- Tester codes: invite-only 30-day trials for chosen farmers.
+   ONE code per tester. A code unlocks everything (unlimited
+   animals, ponds and acres) free for 30 days, with NO PayPal and
+   NO payment taken — for testing only. Checked offline on the
+   phone: the app has no server, so a code cannot be switched off
+   from here once it is given out.
+   Codes are 8 characters MAXIMUM, counting every character
+   including the dash: a 3-letter farm code, a dash, then 4
+   characters. No confusing characters (no 0/O, 1/I/l) so a code is
+   easy to type on a phone keypad and easy to read aloud.
+   Keys are stored WITHOUT the dash and matched after the entered
+   code is uppercased and stripped of spaces and dashes, so
+   "bvs4829" works just like "BVS-4829".
+   To add a tester, add ONE line here: 'XXX0000': 'Farm name'.
+   This list is the ONLY place codes live — do not copy them
+   anywhere else. */
+var TESTER_CODES = {
+  'BVS4829': 'BVS Butchery' /* BVS Butchery, Accra — 500+ cattle pilot, Dec 5, 2026 */
+};
+
 /* ---- countries: alphabetical, no country first. Choosing sets currency.
    lat/lon are the capital cities, for the MET Norway live weather. ---- */
 var COUNTRIES = [
@@ -649,6 +669,8 @@ function blankState() {
     trialEndsAt: null,
     trialUsed: false,
     trialEndPrompted: false,
+    testerTrial: false,
+    testerCode: '',
     upgradeNotified: false,
     invoiceSeq: 0
   };
@@ -841,6 +863,13 @@ function trialActive() {
 function trialExpired() {
   return !!state.trialUsed && !!state.trialEndsAt && Date.now() >= state.trialEndsAt;
 }
+/* Is the farmer's CURRENT trial a tester trial (started with a
+   tester code)? state.testerTrial stays true after it ends, so the
+   expired copy can still say "tester trial" — the "current"
+   question needs trialActive() as well. */
+function testerTrialActive() {
+  return !!state.testerTrial && trialActive();
+}
 /* Does this farmer have a live paid subscription? A plan set by a
    PayPal approval, and not marked as ended by the farmer. */
 function subscriptionActive() {
@@ -858,7 +887,7 @@ function hasAccess() {
    refused add explains itself plainly. */
 function noAccessWhy() {
   if (state.subscriptionEnded) return 'Your subscription has ended — resubscribe to keep adding. Your records are still here.';
-  if (trialExpired()) return 'Your free trial has ended — choose a plan to keep adding. Your records are still here.';
+  if (trialExpired()) return state.testerTrial ? 'Your tester trial has ended — choose a plan to keep adding. Your records are still here.' : 'Your free trial has ended — choose a plan to keep adding. Your records are still here.';
   return 'Choose a plan to start your 7-day free trial — full access for 7 days, then the monthly price.';
 }
 /* Monthly price of a tier, for trial and reminder copy. */
@@ -1714,7 +1743,7 @@ function showMoreHtml(key, total) {
 function renderRecords() {
   $('scanQrBtn').hidden = (currentRec !== 'animals');
   var note = trialActive()
-    ? 'Free trial — ' + trialLabel() + ' left. Full access.'
+    ? (state.testerTrial ? 'Tester trial — ' + trialLabel() + ' left. Full access.' : 'Free trial — ' + trialLabel() + ' left. Full access.')
     : (state.plan === 'commercial'
       ? 'Commercial plan — unlimited animals, ponds and acres.'
       : (state.plan === 'farm'
@@ -2171,7 +2200,10 @@ function renderProfile() {
   $('manageSubLink').hidden = true;
   $('reportCancelledBtn').hidden = true;
   if (trialActive()) {
-    if (state.plan === 'free') {
+    if (state.testerTrial) {
+      $('planName').textContent = 'Tester trial';
+      $('planDesc').textContent = 'Tester trial — ' + trialLabel() + ' left, unlimited access.';
+    } else if (state.plan === 'free') {
       $('planName').textContent = 'Free trial';
       $('planDesc').textContent = 'Free trial — ' + trialLabel() + ' left. Full access until ' + trialChargeDate() + ' — choose a plan to keep going.';
     } else {
@@ -2213,7 +2245,7 @@ function renderProfile() {
     $('manageSubLink').hidden = false;
     $('reportCancelledBtn').hidden = false;
   } else if (trialExpired()) {
-    $('planName').textContent = 'Free trial ended';
+    $('planName').textContent = state.testerTrial ? 'Tester trial ended' : 'Free trial ended';
     $('planDesc').textContent = 'Your records are still here — choose a plan to keep adding.';
     $('upgradeBtn').style.display = '';
     $('upgradeBtn').textContent = 'Choose a plan';
@@ -2430,11 +2462,12 @@ function renderUpgradeSheet() {
   /* Current-plan line, in plain words. */
   $('upgradeCurrentLine').textContent =
     trialChoice ? 'Choose your plan — your 7-day free trial starts once PayPal approves. After the trial you\'ll be charged the monthly price unless you cancel in PayPal.'
-    : trialActive() ? 'Your free trial gives you full access for ' + trialLabel() + (state.subscriptionId && state.plan !== 'free' ? '. After the trial you\'ll be charged ' + tierMonthlyPrice(state.plan) + ' / month on ' + trialChargeDate() + ' unless you cancel in PayPal.' : '. Everything else stays the same — your records, stock and cash book are already yours.')
+    : trialActive() ? (state.testerTrial ? 'Your tester trial gives you unlimited access for ' + trialLabel() + '. No payment will be taken — choose a plan before it ends to keep adding.'
+      : 'Your free trial gives you full access for ' + trialLabel() + (state.subscriptionId && state.plan !== 'free' ? '. After the trial you\'ll be charged ' + tierMonthlyPrice(state.plan) + ' / month on ' + trialChargeDate() + ' unless you cancel in PayPal.' : '. Everything else stays the same — your records, stock and cash book are already yours.'))
     : state.plan === 'commercial' ? 'You are on Commercial — unlimited animals, ponds and acres.'
     : state.plan === 'farm' ? 'You are on Farm — goats, sheep, pigs, poultry and ponds, and up to 20 acres of crops.'
     : state.plan === 'small' ? 'You are on Small — up to 50 birds and rabbits together, and up to 5 acres of crops.'
-    : upgradeShowTrialEnded ? 'Your free trial has ended. Choose a plan to keep going — your records are still here.'
+    : upgradeShowTrialEnded ? (state.testerTrial ? 'Your tester trial has ended. Choose a plan to keep going — your records are still here.' : 'Your free trial has ended. Choose a plan to keep going — your records are still here.')
     : state.subscriptionEnded ? 'Your subscription has ended. Resubscribe to keep adding — your records are still here.'
     : (tierRank(req) > curRank) ? 'Your farm needs a plan — ' + tierLabel(req) + ' fits your farm.'
     : 'Choose a plan to start your 7-day free trial.';
@@ -2527,6 +2560,62 @@ function maybePromptTrialEnded() {
   var req = requiredTier();
   upgradeOpenTier = req;
   renderUpgradeSheet();
+}
+
+/* ---- Tester codes: invite-only 30-day trials. ----
+   A code from TESTER_CODES starts a 30-day unlimited trial on
+   this phone — no PayPal, no payment. It reuses the public trial's
+   machinery (trialEndsAt / trialUsed), so the gates, the plan
+   card, the reminder and the read-only expiry all work exactly as
+   they do for a public trial — only the copy says "tester" and
+   there is no PayPal charge behind it. One code works once per
+   phone: the redeemed code is stored, and entering it again does
+   not restart a trial. */
+function redeemTesterCode(raw, err) {
+  var code = String(raw || '').toUpperCase().replace(/[\s-]/g, '');
+  err.hidden = true;
+  /* A running trial answers first: a farmer on a PayPal trial has
+     a plan recorded, so the paid-plan message would be wrong for
+     them — the trial message is the specific one. */
+  if (trialActive()) {
+    err.textContent = state.testerTrial
+      ? 'Your tester trial is already running — ' + trialLabel() + ' left.'
+      : 'Your free trial is already running — ' + trialLabel() + ' left.';
+    err.hidden = false;
+    return;
+  }
+  if (subscriptionActive()) {
+    err.textContent = 'You already have a paid plan — a tester code isn\'t needed.';
+    err.hidden = false;
+    return;
+  }
+  if (!code) {
+    err.textContent = 'Enter your tester code.';
+    err.hidden = false;
+    return;
+  }
+  if (state.testerCode && code === state.testerCode) {
+    err.textContent = 'This code has already been used on this phone.';
+    err.hidden = false;
+    return;
+  }
+  if (!TESTER_CODES[code]) {
+    err.textContent = 'That code didn\'t work. Check it and try again.';
+    err.hidden = false;
+    return;
+  }
+  /* Start the 30-day unlimited tester trial. trialEndPrompted
+     resets so the plans sheet opens once when THIS trial ends,
+     even if an earlier trial already prompted. */
+  state.trialEndsAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
+  state.trialUsed = true;
+  state.trialEndPrompted = false;
+  state.testerTrial = true;
+  state.testerCode = code;
+  save();
+  closeSheets();
+  render();
+  toast('Tester trial started — unlimited access for 30 days, until ' + trialChargeDate() + '. No payment will be taken.');
 }
 
 /* ---- detail sheets ---- */
@@ -3013,7 +3102,9 @@ function renderTrialNotices() {
   if (show) {
     var d = trialDaysLeft();
     var days = d + (d === 1 ? ' day' : ' days');
-    if (state.subscriptionId && state.plan !== 'free') {
+    if (state.testerTrial) {
+      html = 'Your tester trial ends in ' + esc(days) + ' — no payment will be taken. Choose a plan to keep adding records.';
+    } else if (state.subscriptionId && state.plan !== 'free') {
       html = 'Your free trial ends in ' + esc(days) + ' — you\'ll be charged ' + esc(tierMonthlyPrice(state.plan)) + ' / month on ' + esc(trialChargeDate()) + ' unless you cancel. <a href="https://www.paypal.com/myaccount/autopay/" target="_blank" rel="noopener">Cancel in PayPal</a>';
     } else {
       html = 'Your free trial ends in ' + esc(days) + ' — choose a plan to keep going.';
@@ -3852,6 +3943,14 @@ function wireButtons() {
     toast('Farming types saved.');
   });
   $('upgradeBtn').addEventListener('click', function () { openPlansSheet(); });
+  $('testerCodeForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    redeemTesterCode($('testerCodeInput').value, $('testerCodeError'));
+  });
+  $('testerCodeFormProfile').addEventListener('submit', function (e) {
+    e.preventDefault();
+    redeemTesterCode($('testerCodeInputProfile').value, $('testerCodeErrorProfile'));
+  });
   /* The trial ends in PayPal, not in this app: a farmer who
      cancelled there tells the app so here. Two taps, on purpose —
      this shuts off adding until they resubscribe. */
