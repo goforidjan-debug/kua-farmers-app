@@ -235,38 +235,99 @@ textarea.input { resize: vertical; }
 .card-sub { color: var(--muted); margin: -2px 0 10px; font-size: .95rem; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .card-head .card-eyebrow { margin-bottom: 0; }
-.weather-card { background: var(--green-grad); color: #fff; border-color: #115740; border-radius: 24px; padding: 20px; position: relative; overflow: hidden; }
-.weather-card::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 88% 0%, rgba(232, 185, 59, .35), rgba(232, 185, 59, 0) 55%); pointer-events: none; }
+/* ---- Weather card: a WHITE box with slightly curved corners and a soft
+   shadow, floating like the white 3D navigation buttons — icons and info
+   sit on top of it. (Blue card withdrawn; white only on this card.)
+   Dec 5 — Godwin: "keep it simple like the current one, same size,
+   change green and gold color scheme to white card, pale green, and a
+   little black (for smaller text)". Godwin's exact pale green swatch
+   is #caffc9 (rgb 202, 255, 201) — used ONLY as the accent wash:
+   stat tile fills, location button fill, card background tint.
+   #caffc9 as text on white is nearly invisible, so the readable
+   accents — icons, big temp, high/low, stat values — stay the
+   deeper green #4a9e6d (3.28:1 contrast on white);
+   BLACK for all smaller text (place, labels, credit, updated line).
+   No blue anywhere on the card, and no green-and-gold. The 3-day and
+   hourly strips are gone — the card is just place, temp, condition,
+   the three stats, LIVE, Updated, location button and credit. ---- */
+.weather-card { background: #fff; color: #000; border: 1px solid rgba(9, 43, 29, .08); border-radius: 18px; padding: 20px; position: relative; overflow: hidden; box-shadow: 0 12px 32px rgba(9, 43, 29, .14), 0 2px 8px rgba(9, 43, 29, .08); }
 .weather-card > * { position: relative; }
-.weather-top { display: flex; justify-content: space-between; gap: 12px; }
-.weather-place { font-weight: 700; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: #e8b93b; margin: 0; }
-.weather-date { margin: 6px 0 0; color: #bcd6c4; font-size: .85rem; }
-.weather-temp-row { display: flex; align-items: flex-end; gap: 12px; }
-.weather-temp { font-size: 3rem; font-weight: 800; margin: 6px 0 0; line-height: 1.1; }
-.weather-cond { margin: 0 0 10px; font-size: .75rem; font-weight: 700; color: #eaf5ec; }
-.weather-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.weather-chip { background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .18); border-radius: 999px; padding: 5px 10px; font-size: .8rem; font-weight: 700; color: #fff; }
-.weather-ico { width: 44px; height: 44px; color: var(--gold); flex-shrink: 0; }
+.weather-topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.weather-place { font-weight: 800; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: #000; margin: 0; }
+.weather-main { display: flex; align-items: center; gap: 18px; margin-top: 14px; }
+.weather-ico { width: 72px; height: 72px; color: #4a9e6d; flex-shrink: 0; }
 .weather-ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.weather-day-label { margin: 0; font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #000; }
+.weather-temp-row { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 0; }
+.weather-temp { font-size: 3rem; font-weight: 800; margin: 0; line-height: 1.05; color: #4a9e6d; }
+.weather-hilo { font-size: 1.35rem; font-weight: 700; color: #4a9e6d; white-space: nowrap; }
+.weather-cond { margin: 2px 0 0; font-size: .95rem; font-weight: 700; color: #000; }
+.weather-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+.weather-stat { background: #fff; border: 1px solid #dcefe2; border-radius: 14px; padding: 10px 6px 9px; text-align: center; box-shadow: 0 6px 16px rgba(9, 43, 29, .20), 0 2px 5px rgba(9, 43, 29, .10); }
+.weather-stat-top { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.weather-stat-top svg { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: #4a9e6d; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.weather-stat-val { font-weight: 800; font-size: .9rem; color: #4a9e6d; white-space: nowrap; }
+.weather-stat-label { font-size: .66rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #000; margin: 4px 0 0; }
 .sample-note { font-size: .8rem; color: var(--muted); margin: 8px 0 0; }
-.weather-card .sample-note { color: #a9c4b2; }
-.weather-forecast { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
-.weather-day { min-width: 0; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); border-radius: 10px; padding: 10px 6px; text-align: center; }
-.weather-day-name { font-weight: 800; font-size: .85rem; color: #fff; margin: 0; overflow-wrap: break-word; }
-.weather-day-temp { font-weight: 800; color: var(--gold); margin: 3px 0 0; overflow-wrap: break-word; }
-.weather-day-rain, .weather-day-cond { font-size: .8rem; color: #cfe0d4; margin: 2px 0 0; white-space: nowrap; }
-.weather-day-cond { line-height: 1.25; }
-/* Forecast stays a 3-column row at every width — Godwin (Dec 3):
-   the stacked single-column layout made the weather card too long
-   on his 360px phone. Labels stay on one line via nowrap below,
-   with a slightly smaller size at ≤360px so they fit. */
-@media (max-width: 360px) {
-  .weather-day { padding: 10px 4px; }
-  .weather-day-rain, .weather-day-cond { font-size: .75rem; }
+.weather-card .sample-note { color: #000; text-align: center; }
+.weather-updated { font-size: .72rem; color: #000; margin: 12px 0 0; }
+.weather-credit { font-size: .8rem; color: #000; margin: 4px 0 0; }
+.weather-credit a { color: #000; }
+/* Bottom row (Dec 5 — Godwin, corrected: the "Use my location" button
+   sits BESIDE the "Data from MET Norway" credit, side by side and well
+   spaced — NOT centred as a group). Space-between puts the button on
+   the left and the credit on the right, spread across the card with
+   clear space between them. */
+.weather-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
+.weather-foot .weather-credit { margin: 0; white-space: nowrap; }
+.weather-foot .weather-loc-btn { margin-top: 0; white-space: nowrap; }
+/* Narrow phones (Godwin's is 360px): tighten the bottom row a touch so
+   the button and the credit still sit side by side with room to spare. */
+@media (max-width: 400px) {
+  .weather-card { padding: 18px 14px; }
+  .weather-loc-btn { padding: 8px 8px; font-size: .78rem; }
+  .weather-credit { font-size: .75rem; }
+  .weather-foot { gap: 8px; }
 }
-.weather-updated { font-size: .8rem; color: #a9c4b2; margin: 10px 0 0; }
-.weather-credit { font-size: .8rem; color: #a9c4b2; margin: 4px 0 0; }
-.weather-credit a { color: var(--gold); }
+/* ---- LIVE look: pulsing LIVE badge, "Use my location" button, and
+   subtle animated condition visuals (CSS/SVG only, never emoji).
+   The visuals sit behind the card text and reflect the condition
+   shown — rain, sun, cloud, snow, fog or thunder. ---- */
+.weather-live { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding-top: 2px; font-size: .7rem; font-weight: 800; letter-spacing: .14em; color: #15803d; flex-shrink: 0; }
+.weather-live-dot { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; animation: live-pulse 1.6s ease-out infinite; }
+@keyframes live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, .55); }
+  70% { box-shadow: 0 0 0 7px rgba(22, 163, 74, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+}
+.weather-loc-btn { display: inline-flex; align-items: center; gap: 8px; margin-top: 0; background: #fff; border: 1px solid #a8d8b8; color: #000; border-radius: 999px; padding: 8px 12px; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; box-shadow: 0 6px 16px rgba(9, 43, 29, .25), 0 2px 6px rgba(9, 43, 29, .15); }
+.weather-loc-btn svg { width: 16px; height: 16px; fill: none; stroke: #4a9e6d; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.weather-loc-btn:disabled { opacity: .6; cursor: default; }
+.weather-loc-note { font-size: .8rem; color: #000; margin: 8px 0 0; text-align: center; }
+.weather-card > .weather-fx { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; background-color: rgba(202, 255, 201, .5); }
+.weather-fx::before, .weather-fx::after { content: ""; position: absolute; pointer-events: none; }
+.weather-fx.fx-rain { background-image: repeating-linear-gradient(105deg, transparent 0 26px, rgba(74, 158, 109, .45) 26px 27px, transparent 27px 56px); background-size: 120px 140px; animation: fx-fall 0.9s linear infinite; opacity: .55; }
+.weather-fx.fx-thunder { background-image: repeating-linear-gradient(105deg, transparent 0 26px, rgba(74, 158, 109, .45) 26px 27px, transparent 27px 56px); background-size: 120px 140px; animation: fx-fall 0.9s linear infinite; opacity: .55; }
+.weather-fx.fx-thunder::after { inset: 0; background: rgba(202, 255, 201, .7); opacity: 0; animation: fx-flash 7s linear infinite; }
+.weather-fx.fx-snow { background-image: radial-gradient(rgba(74, 158, 109, .85) 1.5px, transparent 2px); background-size: 46px 46px; animation: fx-fall-snow 6s linear infinite; opacity: .7; }
+.weather-fx.fx-sun::before { width: 190px; height: 190px; right: -45px; top: -55px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 214, 90, .5), rgba(255, 214, 90, 0) 70%); animation: fx-glow 4s ease-in-out infinite alternate; }
+.weather-fx.fx-partly::before { width: 150px; height: 150px; right: -35px; top: -45px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 214, 90, .42), rgba(255, 214, 90, 0) 70%); animation: fx-glow 4s ease-in-out infinite alternate; }
+.weather-fx.fx-partly::after, .weather-fx.fx-cloud::before, .weather-fx.fx-cloud::after { width: 170px; height: 64px; border-radius: 50%; background: radial-gradient(ellipse, rgba(205, 232, 216, .8), rgba(205, 232, 216, 0) 70%); animation: fx-drift 14s ease-in-out infinite alternate; }
+.weather-fx.fx-partly::after { left: -30px; bottom: 8px; }
+.weather-fx.fx-cloud::before { left: -35px; top: 12px; }
+.weather-fx.fx-cloud::after { right: -25px; bottom: 14px; animation-duration: 19s; }
+.weather-fx.fx-fog::before, .weather-fx.fx-fog::after { left: -20%; width: 140%; height: 34px; background: linear-gradient(90deg, transparent, rgba(165, 200, 180, .35), transparent); animation: fx-drift 11s ease-in-out infinite alternate; }
+.weather-fx.fx-fog::before { top: 22%; }
+.weather-fx.fx-fog::after { bottom: 20%; animation-duration: 16s; }
+.weather-fx.fx-haze { background: linear-gradient(180deg, rgba(255, 220, 150, .20), rgba(255, 220, 150, 0) 65%); }
+@keyframes fx-fall { from { background-position: 0 -140px; } to { background-position: 0 0; } }
+@keyframes fx-fall-snow { from { background-position: 0 -138px; } to { background-position: 0 0; } }
+@keyframes fx-drift { from { transform: translateX(-14px); } to { transform: translateX(18px); } }
+@keyframes fx-glow { from { opacity: .7; transform: scale(1); } to { opacity: 1; transform: scale(1.12); } }
+@keyframes fx-flash { 0%, 88%, 100% { opacity: 0; } 90% { opacity: .5; } 92% { opacity: 0; } 94% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) {
+  .weather-live-dot, .weather-fx, .weather-fx::before, .weather-fx::after { animation: none !important; }
+}
 .price-list { display: flex; flex-direction: column; gap: 8px; }
 .price-row { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .price-row:last-child { border-bottom: 0; padding-bottom: 0; }
